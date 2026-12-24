@@ -2,6 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase";
+import { pickQuestion } from "@/lib/prompts";
+import { LovedOne } from "@/types";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const TIMEZONES = [
@@ -21,6 +23,7 @@ const TIMES = [
 
 interface Props {
   userEmail: string;
+  lovedOnes: LovedOne[];
 }
 
 function getNextSendDate(day: string, frequency: string): string {
@@ -41,7 +44,7 @@ function getNextSendDate(day: string, frequency: string): string {
   return next.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })
 }
 
-export default function PromptsView({ userEmail }: Props) {
+export default function PromptsView({ userEmail, lovedOnes }: Props) {
   const supabase = createSupabaseBrowser()
 
   const [activeTab, setActiveTab] = useState<"next" | "schedule" | "history">("next")
@@ -55,16 +58,24 @@ export default function PromptsView({ userEmail }: Props) {
   const [saveStatus, setSaveStatus] = useState<'saved' | 'error' | null>(null)
   const [loadingSchedule, setLoadingSchedule] = useState(true)
 
-  const [promptText, setPromptText] = useState(
-    "What is your favourite memory of the monsoon season? A moment, a smell, a feeling — anything that comes to mind."
-  )
   const [editing, setEditing] = useState(false)
-  const [generating, setGenerating] = useState(false)
+
+  const canReceive = lovedOnes.filter(p => p.consent_status === "accepted")
+  const [selectedIds, setSelectedIds] = useState<string[]>(
+    canReceive.length > 0 ? [canReceive[0].id] : []
+  )
+  const selected = canReceive.filter(p => selectedIds.includes(p.id))
+  const selectedNames = selected.map(p => p.name.split(" ")[0]).join(", ")
+  const [customised, setCustomised] = useState(false)
+  const [promptText, setPromptText] = useState(
+    "What is a memory from your childhood that still makes you smile?"
+  )
+  const nameById = Object.fromEntries(lovedOnes.map(p => [p.id, p.name.split(" ")[0]]))
   const [sending, setSending] = useState(false)
-  const [sendStatus, setSendStatus] = useState<"success" | "error" | null>(null)
+  const [sendStatus, setSendStatus] = useState<{ ok: boolean; text: string } | null>(null)
 
   const [history, setHistory] = useState<Array<{
-    id: string; prompt_text: string; sent_at: string; prompt_category: string;
+    id: string; parent_id: string | null; prompt_text: string; sent_at: string; prompt_category: string;
   }>>([])
   const [historyLoading, setHistoryLoading] = useState(false)
 
@@ -142,45 +153,50 @@ export default function PromptsView({ userEmail }: Props) {
 
   async function fetchHistory() {
     setHistoryLoading(true)
-    const res = await fetch(`/api/prompt-history?email=${userEmail}`)
+    const res = await fetch(`/api/prompt-history`)
     const data = await res.json()
     if (data.prompts) setHistory(data.prompts)
     setHistoryLoading(false)
   }
 
-  async function handleGenerate() {
-    setGenerating(true)
-    setTimeout(() => {
-      const prompts = [
-        "What did your childhood home look like? Can you describe it in detail — the rooms, the smells, the sounds?",
-        "Tell me about the moment you knew you wanted to marry your partner. What happened?",
-        "What was the hardest period of your life, and what got you through it?",
-        "What is a recipe you know by heart that you learned from your mother?",
-        "What advice would you give to your younger self?",
-        "Tell me about a teacher or mentor who changed your life.",
-        "What is something you sacrificed for your children that you never told them about?",
-      ]
-      setPromptText(prompts[Math.floor(Math.random() * prompts.length)])
-      setGenerating(false)
-    }, 1200)
+  function suggestFor(ids: string[]) {
+    const relationships = canReceive.filter(p => ids.includes(p.id)).map(p => p.relationship)
+    setPromptText(current => pickQuestion(relationships, [current]))
+    setCustomised(false)
+    setEditing(false)
   }
 
   async function handleSendPrompt() {
     setSending(true)
+    setSendStatus(null)
     try {
       const res = await fetch("/api/send-prompt", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: promptText, userEmail }),
+        body: JSON.stringify({ prompt: promptText, loved_one_ids: selected.map(p => p.id) }),
       })
       const data = await res.json()
-      setSendStatus(data.success ? "success" : "error")
+      if (!data.success) {
+        setSendStatus({ ok: false, text: data.error || "Failed to send. Please try again." })
+      } else if (data.failed.length > 0) {
+        setSendStatus({ ok: false, text: `Sent to ${data.sentTo.join(", ")}, but not to ${data.failed.join(", ")}.` })
+      } else {
+        setSendStatus({ ok: true, text: `Sent to ${data.sentTo.join(", ")} ✓` })
+      }
     } catch {
-      setSendStatus("error")
+      setSendStatus({ ok: false, text: "Failed to send. Please try again." })
     } finally {
       setSending(false)
-      setTimeout(() => setSendStatus(null), 3000)
     }
+  }
+
+  function togglePerson(id: string) {
+    const next = selectedIds.includes(id)
+      ? selectedIds.filter(x => x !== id)
+      : [...selectedIds, id]
+    setSelectedIds(next)
+    // Never leave a parent's question on screen for a friend, unless they wrote it.
+    if (!customised) suggestFor(next)
   }
 
   const inputStyle = {
@@ -226,18 +242,44 @@ export default function PromptsView({ userEmail }: Props) {
                     : 'No schedule set · send manually below'}
                 </p>
                 <p style={{ fontSize: "13px", color: "#78716C", margin: 0 }}>
-                  Generated by Rooh · edit or regenerate below
+                  Suggested by Rooh · edit it or pick another
                 </p>
               </div>
-              <span style={{ fontSize: "11px", fontWeight: 500, padding: "3px 10px", borderRadius: "20px", background: "#EEEDFE", color: "#3C3489" }}>
-                Childhood
-              </span>
+            </div>
+
+            <p style={{ fontSize: "13px", color: "#78716C", margin: "0 0 8px" }}>Send to</p>
+            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "16px" }}>
+              {lovedOnes.map((p) => {
+                const accepted = p.consent_status === "accepted"
+                const on = accepted && selectedIds.includes(p.id)
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => togglePerson(p.id)}
+                    disabled={!accepted}
+                    aria-pressed={on}
+                    style={{
+                      padding: "6px 12px", borderRadius: "20px", fontSize: "13px",
+                      border: on ? "1px solid #1C1917" : "0.5px solid #E8E0D5",
+                      background: on ? "#1C1917" : "white",
+                      color: on ? "#FDF8F3" : accepted ? "#78716C" : "#A8A29E",
+                      cursor: accepted ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    {p.name}
+                    {!accepted && (p.consent_status === "stopped" ? " · stopped" : " · waiting for YES")}
+                  </button>
+                )
+              })}
+              {lovedOnes.length === 0 && (
+                <p style={{ fontSize: "13px", color: "#A8A29E", margin: 0 }}>Add someone in People first.</p>
+              )}
             </div>
 
             {editing ? (
               <textarea
                 value={promptText}
-                onChange={(e) => setPromptText(e.target.value)}
+                onChange={(e) => { setPromptText(e.target.value); setCustomised(true) }}
                 style={{ ...inputStyle, width: "100%", minHeight: "100px", resize: "vertical", fontFamily: "Georgia, serif", fontSize: "15px", lineHeight: 1.6, marginBottom: "16px", boxSizing: "border-box", borderLeft: "3px solid #1D9E75" }}
               />
             ) : (
@@ -252,35 +294,36 @@ export default function PromptsView({ userEmail }: Props) {
             <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
               <button
                 onClick={editing ? () => setEditing(false) : handleSendPrompt}
-                style={{ padding: "8px 18px", background: "#1C1917", color: "#FDF8F3", border: "none", borderRadius: "8px", fontSize: "13px", fontWeight: 500, cursor: sending ? "not-allowed" : "pointer", opacity: sending ? 0.6 : 1 }}
+                disabled={sending || (!editing && selected.length === 0)}
+                style={{ padding: "8px 18px", background: "#1C1917", color: "#FDF8F3", border: "none", borderRadius: "8px", fontSize: "13px", fontWeight: 500, cursor: sending || (!editing && selected.length === 0) ? "not-allowed" : "pointer", opacity: sending || (!editing && selected.length === 0) ? 0.6 : 1 }}
               >
-                {sending ? "Sending..." : editing ? "Save prompt" : "Send as is ✓"}
+                {sending ? "Sending..." : editing ? "Done editing" : selected.length > 0 ? `Send to ${selectedNames}` : "Send"}
               </button>
               {!editing && (
                 <button onClick={() => setEditing(true)} style={{ padding: "8px 18px", background: "white", color: "#1C1917", border: "0.5px solid #E8E0D5", borderRadius: "8px", fontSize: "13px", cursor: "pointer" }}>
                   Edit
                 </button>
               )}
-              <button onClick={handleGenerate} disabled={generating} style={{ padding: "8px 18px", background: "transparent", color: "#78716C", border: "0.5px solid #E8E0D5", borderRadius: "8px", fontSize: "13px", cursor: "pointer", opacity: generating ? 0.6 : 1 }}>
-                {generating ? "Generating..." : "Generate new ↻"}
+              <button onClick={() => suggestFor(selectedIds)} disabled={sending} style={{ padding: "8px 18px", background: "transparent", color: "#78716C", border: "0.5px solid #E8E0D5", borderRadius: "8px", fontSize: "13px", cursor: "pointer" }}>
+                Another question ↻
               </button>
             </div>
           </div>
 
-          {sendStatus === "success" && (
+          {sendStatus?.ok && (
             <div style={{ background: "#F0FAF6", border: "0.5px solid #9FE1CB", borderRadius: "12px", padding: "12px 16px", marginBottom: "12px" }}>
-              <p style={{ fontSize: "13px", color: "#085041", margin: 0 }}>Prompt sent successfully ✓</p>
+              <p style={{ fontSize: "13px", color: "#085041", margin: 0 }}>{sendStatus.text}</p>
             </div>
           )}
-          {sendStatus === "error" && (
+          {sendStatus && !sendStatus.ok && (
             <div style={{ background: "#FEF2F2", border: "0.5px solid #FECACA", borderRadius: "12px", padding: "12px 16px", marginBottom: "12px" }}>
-              <p style={{ fontSize: "13px", color: "#7F1D1D", margin: 0 }}>Failed to send prompt. Please try again.</p>
+              <p style={{ fontSize: "13px", color: "#7F1D1D", margin: 0 }}>{sendStatus.text}</p>
             </div>
           )}
 
           <div style={{ background: "#F0FAF6", border: "0.5px solid #9FE1CB", borderRadius: "12px", padding: "14px 16px" }}>
             <p style={{ fontSize: "13px", color: "#085041", margin: 0 }}>
-              This prompt will be sent to your parent on WhatsApp. They just need to press and hold the microphone button to reply.
+              They&apos;ll get this on WhatsApp, and just need to press and hold the microphone button to reply.
             </p>
           </div>
         </div>
@@ -323,6 +366,9 @@ export default function PromptsView({ userEmail }: Props) {
             <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: '0 0 20px' }}>
               {scheduleExists ? 'Edit schedule' : 'Set up a schedule'}
             </p>
+            <p style={{ fontSize: '13px', color: '#78716C', margin: '-12px 0 20px', lineHeight: 1.6 }}>
+              Everyone who has replied YES gets their own question, written for them.
+            </p>
 
             <div style={{ marginBottom: "20px" }}>
               <p style={{ fontSize: "13px", color: "#78716C", marginBottom: "10px" }}>Send on</p>
@@ -347,7 +393,7 @@ export default function PromptsView({ userEmail }: Props) {
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "16px", marginBottom: "20px" }}>
               <div>
-                <p style={{ fontSize: "13px", color: "#78716C", marginBottom: "8px" }}>Time (parent's local time)</p>
+                <p style={{ fontSize: "13px", color: "#78716C", marginBottom: "8px" }}>Time (their local time)</p>
                 <select value={selectedTime} onChange={(e) => setSelectedTime(e.target.value)} style={inputStyle}>
                   {TIMES.map((t) => <option key={t}>{t}</option>)}
                 </select>
@@ -361,7 +407,7 @@ export default function PromptsView({ userEmail }: Props) {
             </div>
 
             <div style={{ marginBottom: "24px" }}>
-              <p style={{ fontSize: "13px", color: "#78716C", marginBottom: "8px" }}>Parent's timezone</p>
+              <p style={{ fontSize: "13px", color: "#78716C", marginBottom: "8px" }}>Their timezone</p>
               <select value={selectedTz} onChange={(e) => setSelectedTz(e.target.value)} style={inputStyle}>
                 {TIMEZONES.map((tz) => <option key={tz.value} value={tz.value}>{tz.label}</option>)}
               </select>
@@ -399,7 +445,12 @@ export default function PromptsView({ userEmail }: Props) {
                   {new Date(item.sent_at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
                 </span>
                 <p style={{ fontSize: "13px", color: "#57534E", flex: 1, margin: 0, lineHeight: 1.5 }}>
-                  "{item.prompt_text}"
+                  &quot;{item.prompt_text}&quot;
+                  {item.parent_id && nameById[item.parent_id] && (
+                    <span style={{ display: "block", fontSize: "12px", color: "#A8A29E", marginTop: "2px" }}>
+                      To {nameById[item.parent_id]}
+                    </span>
+                  )}
                 </p>
                 <span style={{ fontSize: "11px", padding: "2px 8px", borderRadius: "20px", flexShrink: 0, background: item.prompt_category === 'scheduled' ? '#E1F5EE' : '#F1EFE8', color: item.prompt_category === 'scheduled' ? '#085041' : '#444441' }}>
                   {item.prompt_category === 'scheduled' ? 'Scheduled' : 'Manual'}

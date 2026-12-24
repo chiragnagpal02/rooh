@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'Rooh - The soul of your family, always with you.',
-  description: 'A voice-first family archive where your parents share their stories, memories, and important information - organised automatically for you.',
+  title: 'Rooh - The soul of the people you love, always with you.',
+  description: 'A private, voice-first archive of the people you love. They share stories and important information on WhatsApp, and Rooh organises it for you.',
   icons: {
     icon: '/favicon.svg',
     shortcut: '/favicon.svg',

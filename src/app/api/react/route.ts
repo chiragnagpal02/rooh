@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { firstName, getSessionAccount } from '@/lib/account'
+import { sendWhatsAppTemplate } from '@/lib/whatsapp'
 
 export async function GET(req: NextRequest) {
+  const { account, error, status } = await getSessionAccount()
+  if (!account) return NextResponse.json({ error, reactions: [] }, { status })
+
   const recording_id = req.nextUrl.searchParams.get('recording_id')
   if (!recording_id) return NextResponse.json({ reactions: [] })
 
@@ -9,6 +14,7 @@ export async function GET(req: NextRequest) {
     .from('reactions')
     .select('*')
     .eq('recording_id', recording_id)
+    .eq('family_id', account.id)
     .order('created_at', { ascending: true })
 
   return NextResponse.json({ reactions: reactions || [] })
@@ -16,77 +22,56 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const { recording_id, emoji, message, user_email, adult_name } = await req.json()
+    const { account, error, status } = await getSessionAccount()
+    if (!account) return NextResponse.json({ success: false, error }, { status })
 
-    const { data: family } = await supabaseAdmin
-      .from('families')
-      .select('id')
-      .eq('adult_child_email', user_email)
-      .single()
-
-    if (!family) return NextResponse.json({ success: false, error: 'Family not found' })
-
-    const { data: reaction, error } = await supabaseAdmin
-      .from('reactions')
-      .insert({ recording_id, family_id: family.id, emoji, message: message || null })
-      .select()
-      .single()
-
-    if (error) {
-      console.error('Reaction insert error:', error)
-      return NextResponse.json({ success: false, error: error.message })
+    const { recording_id, emoji, message } = await req.json()
+    const text = typeof message === 'string' ? message.trim().slice(0, 500) : ''
+    if (typeof emoji !== 'string' || !emoji || emoji.length > 16) {
+      return NextResponse.json({ success: false, error: 'Choose a reaction.' }, { status: 400 })
     }
 
     const { data: recording } = await supabaseAdmin
       .from('recordings')
-      .select('parent_id')
+      .select('id, parent_id')
       .eq('id', recording_id)
+      .eq('family_id', account.id)
       .single()
 
-    if (recording?.parent_id) {
-      const { data: parent } = await supabaseAdmin
+    if (!recording) return NextResponse.json({ success: false, error: 'Recording not found' }, { status: 404 })
+
+    const { data: reaction, error: insertError } = await supabaseAdmin
+      .from('reactions')
+      .insert({ recording_id: recording.id, family_id: account.id, emoji, message: text || null })
+      .select()
+      .single()
+
+    if (insertError) {
+      console.error('Reaction insert error:', insertError)
+      return NextResponse.json({ success: false, error: 'Something went wrong' }, { status: 500 })
+    }
+
+    // Nothing is sent to someone who has replied STOP.
+    let notified = false
+    if (recording.parent_id) {
+      const { data: person } = await supabaseAdmin
         .from('parents')
-        .select('name, whatsapp')
+        .select('whatsapp, consent_status')
         .eq('id', recording.parent_id)
         .single()
 
-      if (parent) {
-        const adultFirstName = adult_name.split(' ')[0]
-        const notifMessage = message?.trim() || 'with love'
-
-        await fetch(
-          `https://graph.facebook.com/v18.0/${process.env.WHATSAPP_PHONE_ID}/messages`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${process.env.WHATSAPP_API_KEY}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              messaging_product: 'whatsapp',
-              to: parent.whatsapp,
-              type: 'template',
-              template: {
-                name: 'rooh_reaction',
-                language: { code: 'en' },
-                components: [{
-                  type: 'body',
-                  parameters: [
-                    { type: 'text', text: adultFirstName },
-                    { type: 'text', text: emoji },
-                    { type: 'text', text: notifMessage },
-                  ],
-                }],
-              },
-            }),
-          }
-        )
+      if (person?.consent_status === 'accepted') {
+        notified = await sendWhatsAppTemplate(person.whatsapp, 'rooh_reaction', [
+          firstName(account.adult_child_name),
+          emoji,
+          text || 'with love',
+        ])
       }
     }
 
-    return NextResponse.json({ success: true, reaction })
+    return NextResponse.json({ success: true, reaction, notified })
   } catch (err) {
     console.error('React error:', err)
-    return NextResponse.json({ success: false, error: 'Something went wrong' })
+    return NextResponse.json({ success: false, error: 'Something went wrong' }, { status: 500 })
   }
 }

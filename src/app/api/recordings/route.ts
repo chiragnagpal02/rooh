@@ -17,18 +17,18 @@ export async function GET() {
     .single()
 
   if (!family) {
-    return NextResponse.json({ recordings: [], parents: [], lastActive: null })
+    return NextResponse.json({ recordings: [], lovedOnes: [], lastActive: null })
   }
 
-  // Fetch all parents for this family
-  const { data: parents } = await supabaseAdmin
+  // Loved ones are stored in the `parents` table
+  const { data: lovedOnes } = await supabaseAdmin
     .from('parents')
     .select('*')
     .eq('family_id', family.id)
     .order('created_at', { ascending: true })
 
-  // Most recent last_active across all parents
-  const lastActive = parents?.reduce((latest, p) => {
+  // Most recent last_active across everyone
+  const lastActive = lovedOnes?.reduce((latest, p) => {
     if (!p.last_active) return latest
     if (!latest) return p.last_active
     return p.last_active > latest ? p.last_active : latest
@@ -36,7 +36,7 @@ export async function GET() {
 
   const { data, error } = await supabaseAdmin
     .from('recordings')
-    .select('*, parents(name)')
+    .select('*')
     .eq('family_id', family.id)
     .order('created_at', { ascending: false })
 
@@ -73,7 +73,7 @@ export async function GET() {
 
   return NextResponse.json({
     recordings: recordingsWithSignedUrls,
-    parents: parents || [],
+    lovedOnes: lovedOnes || [],
     lastActive,
   })
 }

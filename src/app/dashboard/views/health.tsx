@@ -1,12 +1,11 @@
 'use client'
 
-import { Recording, MedicalContact, Medicine, Symptom, Appointment } from '@/types'
-import { Parent } from '../page'
+import { LovedOne, Recording, MedicalContact, Medicine, Symptom, Appointment } from '@/types'
 import { useState } from 'react'
 
 interface Props {
   recordings: Recording[]
-  parents: Parent[]
+  lovedOnes: LovedOne[]
 }
 
 type HealthTab = 'doctors' | 'medicines' | 'symptoms' | 'appointments'
@@ -15,15 +14,15 @@ function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
-type DoctorEntry = MedicalContact & { recordingId: string; recordingDate: string; parentName: string; mentions: number }
-type MedicineEntry = Medicine & { recordingId: string; recordingDate: string; parentName: string; mentions: number }
-type SymptomEntry = Symptom & { recordingId: string; recordingDate: string; parentName: string; mentions: number }
-type AppointmentEntry = Appointment & { recordingId: string; recordingDate: string; parentName: string; mentions: number }
+type DoctorEntry = MedicalContact & { recordingId: string; recordingDate: string; personId: string; personName: string; mentions: number }
+type MedicineEntry = Medicine & { recordingId: string; recordingDate: string; personId: string; personName: string; mentions: number }
+type SymptomEntry = Symptom & { recordingId: string; recordingDate: string; personId: string; personName: string; mentions: number }
+type AppointmentEntry = Appointment & { recordingId: string; recordingDate: string; personId: string; personName: string; mentions: number }
 
-export default function HealthView({ recordings, parents }: Props) {
+export default function HealthView({ recordings, lovedOnes }: Props) {
   const [activeTab, setActiveTab] = useState<HealthTab>('doctors')
 
-  const parentMap = Object.fromEntries(parents.map(p => [p.id, p.name]))
+  const nameById = Object.fromEntries(lovedOnes.map(p => [p.id, p.name]))
 
   // Aggregate all health data
   const allDoctors: DoctorEntry[] = []
@@ -33,33 +32,34 @@ export default function HealthView({ recordings, parents }: Props) {
 
   recordings.forEach(r => {
     const entities = r.extracted_entities as any
-    const parentName = (r as any).parent_id
-      ? parentMap[(r as any).parent_id] || 'Your parent'
-      : parents[0]?.name || 'Your parent'
+    const personId = r.parent_id ?? 'unknown'
+    const personName = nameById[personId] || 'Your loved one'
 
     entities?.medical?.forEach((m: MedicalContact) => {
-      if (m.name) allDoctors.push({ ...m, recordingId: r.id, recordingDate: r.created_at, parentName, mentions: 1 })
+      if (m.name) allDoctors.push({ ...m, recordingId: r.id, recordingDate: r.created_at, personId, personName, mentions: 1 })
     })
     entities?.medicines?.forEach((m: Medicine) => {
-      if (m.name) allMedicines.push({ ...m, recordingId: r.id, recordingDate: r.created_at, parentName, mentions: 1 })
+      if (m.name) allMedicines.push({ ...m, recordingId: r.id, recordingDate: r.created_at, personId, personName, mentions: 1 })
     })
     entities?.symptoms?.forEach((s: Symptom) => {
-      if (s.description) allSymptoms.push({ ...s, recordingId: r.id, recordingDate: r.created_at, parentName, mentions: 1 })
+      if (s.description) allSymptoms.push({ ...s, recordingId: r.id, recordingDate: r.created_at, personId, personName, mentions: 1 })
     })
     entities?.appointments?.forEach((a: Appointment) => {
-      if (a.doctor || a.reason) allAppointments.push({ ...a, recordingId: r.id, recordingDate: r.created_at, parentName, mentions: 1 })
+      if (a.doctor || a.reason) allAppointments.push({ ...a, recordingId: r.id, recordingDate: r.created_at, personId, personName, mentions: 1 })
     })
   })
 
   // Deduplicate — keep most recent, count mentions
-  function deduplicateByKey<T extends { recordingDate: string; mentions: number }>(
+  function deduplicateByKey<T extends { recordingDate: string; mentions: number; personId: string }>(
     items: T[],
     keyFn: (item: T) => string
   ): T[] {
     const map = new Map<string, T>()
     items.forEach(item => {
-      const key = keyFn(item).toLowerCase().trim()
-      if (!key) return
+      const detail = keyFn(item).toLowerCase().trim()
+      if (!detail) return
+      // Two people can share a doctor or a medicine: never merge across people.
+      const key = `${item.personId}:${detail}`
       const existing = map.get(key)
       if (!existing) {
         map.set(key, { ...item, mentions: 1 })
@@ -95,7 +95,7 @@ export default function HealthView({ recordings, parents }: Props) {
         <div style={{ fontSize: '32px', marginBottom: '16px' }}>🏥</div>
         <p style={{ fontFamily: 'Georgia, serif', fontSize: '20px', color: '#1C1917', margin: '0 0 8px' }}>No health information yet</p>
         <p style={{ fontSize: '14px', color: '#A8A29E', margin: '0 auto', lineHeight: 1.6, maxWidth: '320px' }}>
-          When your parent mentions doctors, medicines, or health updates in a voice note, they'll appear here automatically.
+          When someone you love mentions doctors, medicines, or health updates in a voice note, they'll appear here automatically.
         </p>
       </div>
     )
@@ -113,7 +113,7 @@ export default function HealthView({ recordings, parents }: Props) {
       <div style={{ background: '#F0FAF6', border: '0.5px solid #9FE1CB', borderRadius: '12px', padding: '12px 16px', marginBottom: '24px', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
         <span style={{ fontSize: '14px', flexShrink: 0 }}>🙏</span>
         <p style={{ fontSize: '13px', color: '#085041', margin: 0, lineHeight: 1.6 }}>
-          Health information is automatically extracted from voice notes. Always verify important details directly with your parent or their doctor.
+          Health information is automatically extracted from voice notes. Always verify important details directly with them or their doctor.
         </p>
       </div>
 
@@ -179,7 +179,7 @@ export default function HealthView({ recordings, parents }: Props) {
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <p style={{ fontSize: '11px', color: '#A8A29E', margin: '0 0 2px' }}>{formatDate(doc.recordingDate)}</p>
-                    <p style={{ fontSize: '11px', color: '#C8C0B8', margin: 0 }}>{doc.parentName.split(' ')[0]}</p>
+                    <p style={{ fontSize: '11px', color: '#78716C', fontWeight: 500, margin: 0 }}>{doc.personName}</p>
                   </div>
                 </div>
               </div>
@@ -223,7 +223,7 @@ export default function HealthView({ recordings, parents }: Props) {
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <p style={{ fontSize: '11px', color: '#A8A29E', margin: '0 0 2px' }}>{formatDate(med.recordingDate)}</p>
-                    <p style={{ fontSize: '11px', color: '#C8C0B8', margin: 0 }}>{med.parentName.split(' ')[0]}</p>
+                    <p style={{ fontSize: '11px', color: '#78716C', fontWeight: 500, margin: 0 }}>{med.personName}</p>
                   </div>
                 </div>
               </div>
@@ -262,7 +262,7 @@ export default function HealthView({ recordings, parents }: Props) {
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <p style={{ fontSize: '11px', color: '#A8A29E', margin: '0 0 2px' }}>{formatDate(sym.recordingDate)}</p>
-                    <p style={{ fontSize: '11px', color: '#C8C0B8', margin: 0 }}>{sym.parentName.split(' ')[0]}</p>
+                    <p style={{ fontSize: '11px', color: '#78716C', fontWeight: 500, margin: 0 }}>{sym.personName}</p>
                   </div>
                 </div>
               </div>
@@ -295,7 +295,7 @@ export default function HealthView({ recordings, parents }: Props) {
                   </div>
                   <div style={{ textAlign: 'right', flexShrink: 0 }}>
                     <p style={{ fontSize: '11px', color: '#A8A29E', margin: '0 0 2px' }}>{formatDate(apt.recordingDate)}</p>
-                    <p style={{ fontSize: '11px', color: '#C8C0B8', margin: 0 }}>{apt.parentName.split(' ')[0]}</p>
+                    <p style={{ fontSize: '11px', color: '#78716C', fontWeight: 500, margin: 0 }}>{apt.personName}</p>
                   </div>
                 </div>
               </div>

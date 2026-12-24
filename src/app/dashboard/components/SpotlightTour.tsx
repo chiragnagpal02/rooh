@@ -13,7 +13,7 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'memories',
     title: 'Memories',
-    description: 'Every voice note your parent sends on WhatsApp appears here — automatically transcribed, translated, and searchable.',
+    description: 'Every voice note the people you love send on WhatsApp appears here — transcribed, summarised in English, and searchable.',
     position: 'right',
   },
   {
@@ -25,13 +25,13 @@ const TOUR_STEPS: TourStep[] = [
   {
     target: 'prompts',
     title: 'Prompts',
-    description: 'Send your parent a gentle question on WhatsApp to inspire their next memory. Ask about childhood, recipes, life advice.',
+    description: 'Send a gentle question on WhatsApp to inspire their next memory. Ask about childhood, first loves, recipes, life advice.',
     position: 'right',
   },
   {
-    target: 'family',
-    title: 'Family',
-    description: 'Add more parents or family elders, and eventually invite siblings to share the archive with you.',
+    target: 'people',
+    title: 'People',
+    description: 'Add anyone whose stories you want to keep — a parent, a grandparent, your partner, a sibling, an old friend.',
     position: 'right',
   },
 ]

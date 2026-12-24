@@ -2,27 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { createSupabaseBrowser } from "@/lib/supabase";
-import { Recording } from "@/types";
+import { LovedOne, Recording } from "@/types";
 import { useRouter } from "next/navigation";
 import LayoutShell from "./layout-shell";
 
-export interface Parent {
-  id: string;
-  family_id: string;
-  name: string;
-  whatsapp: string;
-  created_at: string;
-  last_active: string | null;
-}
-
 export default function Dashboard() {
   const [recordings, setRecordings] = useState<Recording[]>([]);
-  const [parents, setParents] = useState<Parent[]>([]);
+  const [lovedOnes, setLovedOnes] = useState<LovedOne[]>([]);
   const [loading, setLoading] = useState(true);
   const [checking, setChecking] = useState(true);
-  const [familyId, setFamilyId] = useState("");
   const [userEmail, setUserEmail] = useState("");
-  const [adultName, setAdultName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
   const [lastActive, setLastActive] = useState<string | null>(null);
   const [checklistDismissed, setChecklistDismissed] = useState(false);
   const [tourCompleted, setTourCompleted] = useState(false);
@@ -43,6 +33,7 @@ export default function Dashboard() {
     }
     setUserEmail(user.email || "");
 
+    // A `families` row is the account; `adult_child_*` is its owner.
     const { data: family } = await supabase
       .from("families")
       .select(
@@ -56,8 +47,7 @@ export default function Dashboard() {
       return;
     }
 
-    setFamilyId(family.id);
-    setAdultName(family.adult_child_name);
+    setOwnerName(family.adult_child_name);
     setChecking(false);
     setChecklistDismissed(family.checklist_dismissed ?? false);
     setTourCompleted(family.tour_completed ?? false);
@@ -65,7 +55,7 @@ export default function Dashboard() {
     const res = await fetch("/api/recordings");
     const data = await res.json();
     if (data.recordings) setRecordings(data.recordings);
-    if (data.parents) setParents(data.parents);
+    if (data.lovedOnes) setLovedOnes(data.lovedOnes);
     if (data.lastActive) setLastActive(data.lastActive);
     setLoading(false);
   }
@@ -91,8 +81,8 @@ async function handleCompleteTour() {
     );
   }
 
-  function handleParentAdded(newParent: Parent) {
-    setParents((prev) => [...prev, newParent]);
+  function handleLovedOneAdded(added: LovedOne) {
+    setLovedOnes((prev) => [...prev, added]);
   }
 
   if (checking) {
@@ -114,16 +104,15 @@ async function handleCompleteTour() {
 return (
   <LayoutShell
     recordings={recordings}
-    parents={parents}
-    familyId={familyId}
+    lovedOnes={lovedOnes}
     userEmail={userEmail}
-    adultName={adultName}
+    ownerName={ownerName}
     lastActive={lastActive}
     loading={loading}
     checklistDismissed={checklistDismissed}
     tourCompleted={tourCompleted}
     onMarkSeen={handleMarkSeen}
-    onParentAdded={handleParentAdded}
+    onLovedOneAdded={handleLovedOneAdded}
     onDismissChecklist={handleDismissChecklist}
     onCompleteTour={handleCompleteTour}
   />

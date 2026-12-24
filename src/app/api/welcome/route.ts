@@ -1,58 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { firstName, getSessionAccount } from '@/lib/account'
+import { sendWhatsAppTemplate } from '@/lib/whatsapp'
 
+/** Resends the welcome message to someone who has not replied YES yet. */
 export async function POST(req: NextRequest) {
   try {
-    const { parent_id } = await req.json()
+    const { account, error, status } = await getSessionAccount()
+    if (!account) return NextResponse.json({ error }, { status })
 
-    // Fetch parent + family in one query
-    const { data: parent } = await supabaseAdmin
+    const { loved_one_id } = await req.json()
+
+    const { data: lovedOne } = await supabaseAdmin
       .from('parents')
-      .select('*, families(*)')
-      .eq('id', parent_id)
+      .select('name, whatsapp, consent_status')
+      .eq('id', loved_one_id)
+      .eq('family_id', account.id)
       .single()
 
-    if (!parent) {
-      return NextResponse.json({ error: 'Parent not found' }, { status: 404 })
+    if (!lovedOne) return NextResponse.json({ error: 'Person not found' }, { status: 404 })
+    if (lovedOne.consent_status !== 'pending') {
+      return NextResponse.json({ error: 'They have already replied.' }, { status: 409 })
     }
 
-    const family = parent.families as any
-    const parentFirstName = parent.name.split(' ')[0]
-    const adultFirstName = family.adult_child_name.split(' ')[0]
-
-    const response = await fetch(
-      `https://graph.facebook.com/v18.0/${process.env.WHATSAPP_PHONE_ID}/messages`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${process.env.WHATSAPP_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          messaging_product: 'whatsapp',
-          to: parent.whatsapp,
-          type: 'template',
-          template: {
-            name: 'rooh_welcome',
-            language: { code: 'en' },
-            components: [{
-              type: 'body',
-              parameters: [
-                { type: 'text', text: parentFirstName },
-                { type: 'text', text: adultFirstName }
-              ]
-            }]
-          }
-        })
-      }
-    )
-
-    const data = await response.json()
-
-    if (!response.ok) {
-      console.error('WhatsApp API error:', data)
-      return NextResponse.json({ error: 'WhatsApp send failed', detail: data }, { status: 500 })
-    }
+    const sent = await sendWhatsAppTemplate(lovedOne.whatsapp, 'rooh_welcome', [
+      firstName(lovedOne.name),
+      firstName(account.adult_child_name),
+    ])
+    if (!sent) return NextResponse.json({ error: 'WhatsApp could not send the message.' }, { status: 502 })
 
     return NextResponse.json({ success: true })
   } catch (err) {

@@ -1,7 +1,6 @@
 "use client";
 
-import { Recording, RecordingType } from "@/types";
-import { Parent } from "../page";
+import { LovedOne, Recording, RecordingType } from "@/types";
 import { useState } from "react";
 import GettingStartedChecklist from "../components/GettingStartedChecklist";
 
@@ -37,9 +36,7 @@ interface Reaction {
 
 interface Props {
   recordings: Recording[];
-  parents: Parent[];
-  userEmail: string;
-  adultName: string;
+  lovedOnes: LovedOne[];
   loading: boolean;
   checklistDismissed: boolean;
   onDismissChecklist: () => void;
@@ -49,9 +46,7 @@ interface Props {
 
 export default function MemoriesView({
   recordings,
-  parents,
-  userEmail,
-  adultName,
+  lovedOnes,
   loading,
   checklistDismissed,
   onDismissChecklist,
@@ -59,6 +54,7 @@ export default function MemoriesView({
   onMarkSeen,
 }: Props) {
   const [filter, setFilter] = useState<RecordingType | "all">("all");
+  const [personFilter, setPersonFilter] = useState<string>("all");
   const [expanded, setExpanded] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
@@ -68,11 +64,18 @@ export default function MemoriesView({
   const [selectedEmoji, setSelectedEmoji] = useState("🙏");
   const [reactionMessage, setReactionMessage] = useState("");
   const [submittingReaction, setSubmittingReaction] = useState(false);
-  const [reactionSuccess, setReactionSuccess] = useState<string | null>(null);
+  const [reactionSuccess, setReactionSuccess] = useState<{
+    recordingId: string;
+    notified: boolean;
+  } | null>(null);
 
-  const parentMap = Object.fromEntries(parents.map((p) => [p.id, p.name]));
+  const nameById = Object.fromEntries(lovedOnes.map((p) => [p.id, p.name]));
 
-  const filtered = recordings
+  const fromPerson = recordings.filter(
+    (r) => personFilter === "all" || r.parent_id === personFilter,
+  );
+
+  const filtered = fromPerson
     .filter((r) => filter === "all" || r.primary_type === filter)
     .filter((r) => {
       if (!search) return true;
@@ -93,14 +96,14 @@ export default function MemoriesView({
     });
 
   const counts = {
-    all: recordings.length,
-    story: recordings.filter(
+    all: fromPerson.length,
+    story: fromPerson.filter(
       (r) => r.primary_type === "story" || r.primary_type === "mixed",
     ).length,
-    practical: recordings.filter(
+    practical: fromPerson.filter(
       (r) => r.primary_type === "practical" || r.primary_type === "mixed",
     ).length,
-    legacy: recordings.filter((r) => r.primary_type === "legacy").length,
+    legacy: fromPerson.filter((r) => r.primary_type === "legacy").length,
   };
 
   async function handleExpand(recordingId: string, isNew: boolean) {
@@ -128,8 +131,6 @@ export default function MemoriesView({
           recording_id: recordingId,
           emoji: selectedEmoji,
           message: reactionMessage.trim() || null,
-          user_email: userEmail,
-          adult_name: adultName,
         }),
       });
       const data = await res.json();
@@ -138,7 +139,7 @@ export default function MemoriesView({
           ...prev,
           [recordingId]: [...(prev[recordingId] || []), data.reaction],
         }));
-        setReactionSuccess(recordingId);
+        setReactionSuccess({ recordingId, notified: data.notified });
         setReactingTo(null);
         setReactionMessage("");
         setSelectedEmoji("🙏");
@@ -155,7 +156,8 @@ export default function MemoriesView({
     <div>
       {!checklistDismissed && (
         <GettingStartedChecklist
-          parentName={parents[0]?.name || "your parent"}
+          personName={lovedOnes[0]?.name || "Your loved one"}
+          hasAccepted={lovedOnes.some((p) => p.consent_status === "accepted")}
           hasRecordings={recordings.length > 0}
           onDismiss={onDismissChecklist}
           onGoToPrompts={onGoToPrompts}
@@ -221,6 +223,33 @@ export default function MemoriesView({
           </button>
         )}
       </div>
+
+      {/* Person filter */}
+      {lovedOnes.length > 1 && (
+        <select
+          aria-label="Show memories from"
+          value={personFilter}
+          onChange={(e) => setPersonFilter(e.target.value)}
+          style={{
+            width: "100%",
+            padding: "10px 14px",
+            fontSize: "13px",
+            border: "0.5px solid #E8E0D5",
+            borderRadius: "12px",
+            background: "white",
+            color: "#1C1917",
+            marginBottom: "16px",
+            cursor: "pointer",
+          }}
+        >
+          <option value="all">Everyone</option>
+          {lovedOnes.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      )}
 
       {/* Filter tabs */}
       <div
@@ -291,7 +320,7 @@ export default function MemoriesView({
           <p style={{ fontSize: "14px", color: "#A8A29E", margin: 0 }}>
             {search
               ? "Try searching for a name, medicine, or place"
-              : "Send a voice note to the Rooh WhatsApp number to get started."}
+              : "Voice notes sent to the Rooh WhatsApp number will appear here."}
           </p>
         </div>
       ) : (
@@ -299,9 +328,13 @@ export default function MemoriesView({
           {filtered.map((recording) => {
             const config = TYPE_CONFIG[recording.primary_type];
             const isExpanded = expanded === recording.id;
-            const recordingParentName = (recording as any).parent_id
-              ? parentMap[(recording as any).parent_id] || "Your parent"
-              : parents[0]?.name || "Your parent";
+            const personName =
+              (recording.parent_id && nameById[recording.parent_id]) ||
+              "Your loved one";
+            const personFirstName =
+              personName === "Your loved one"
+                ? personName
+                : personName.split(" ")[0];
             const recordingReactions = reactions[recording.id] || [];
             const isReacting = reactingTo === recording.id;
 
@@ -355,8 +388,7 @@ export default function MemoriesView({
                       >
                         {formatDate(recording.created_at)}
                       </p>
-                      {parents.length > 1 && (
-                        <span
+                      <span
                           style={{
                             fontSize: "11px",
                             color: "#A8A29E",
@@ -365,9 +397,8 @@ export default function MemoriesView({
                             borderRadius: "20px",
                           }}
                         >
-                          {recordingParentName.split(" ")[0]}
+                          {personFirstName}
                         </span>
-                      )}
                       {recordingReactions.length > 0 && (
                         <span style={{ fontSize: "12px" }}>
                           {recordingReactions
@@ -552,7 +583,7 @@ export default function MemoriesView({
                           }}
                         >
                           This is a personal message kept in{" "}
-                          {recordingParentName}'s exact words.
+                          {personName}'s exact words.
                         </p>
                       </div>
                     )}
@@ -670,7 +701,7 @@ export default function MemoriesView({
                     )}
 
                     {/* Success state */}
-                    {reactionSuccess === recording.id && (
+                    {reactionSuccess?.recordingId === recording.id && (
                       <div
                         style={{
                           background: "#F0FAF6",
@@ -687,8 +718,9 @@ export default function MemoriesView({
                             margin: 0,
                           }}
                         >
-                          🙏 {recordingParentName.split(" ")[0]} will be
-                          notified of your reaction.
+                          {reactionSuccess.notified
+                            ? `🙏 We've told ${personFirstName} on WhatsApp.`
+                            : `Your reaction is saved. We couldn't send it to ${personFirstName} on WhatsApp.`}
                         </p>
                       </div>
                     )}
@@ -768,7 +800,7 @@ export default function MemoriesView({
 
                         {/* Optional message */}
                         <textarea
-                          placeholder={`Add a message for ${recordingParentName.split(" ")[0]}... (optional)`}
+                          placeholder={`Add a message for ${personFirstName}... (optional)`}
                           value={reactionMessage}
                           onChange={(e) => setReactionMessage(e.target.value)}
                           rows={2}
@@ -827,7 +859,7 @@ export default function MemoriesView({
                           >
                             {submittingReaction
                               ? "Sending..."
-                              : `Send ${selectedEmoji} to ${recordingParentName.split(" ")[0]}`}
+                              : `Send ${selectedEmoji} to ${personFirstName}`}
                           </button>
                         </div>
                       </div>

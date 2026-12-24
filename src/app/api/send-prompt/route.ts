@@ -1,80 +1,59 @@
-import { NextRequest, NextResponse } from "next/server";
-import { supabaseAdmin } from "@/lib/supabase-admin";
+import { NextRequest, NextResponse } from 'next/server'
+import { supabaseAdmin } from '@/lib/supabase-admin'
+import { firstName, getSessionAccount } from '@/lib/account'
+import { sendWhatsAppTemplate } from '@/lib/whatsapp'
 
 export async function POST(req: NextRequest) {
   try {
-    const { prompt, userEmail } = await req.json();
+    const { account, error, status } = await getSessionAccount()
+    if (!account) return NextResponse.json({ success: false, error }, { status })
 
-    if (!userEmail) {
-      return NextResponse.json({ success: false, error: "No email" });
+    const { prompt, loved_one_ids } = await req.json()
+    const text = typeof prompt === 'string' ? prompt.trim() : ''
+
+    if (!text || text.length > 900) {
+      return NextResponse.json({ success: false, error: 'Write a question of up to 900 characters.' }, { status: 400 })
+    }
+    if (!Array.isArray(loved_one_ids) || loved_one_ids.length === 0) {
+      return NextResponse.json({ success: false, error: 'Choose who to send this to.' }, { status: 400 })
     }
 
-    const { data: family } = await supabaseAdmin
-      .from("families")
-      .select("id")
-      .eq("adult_child_email", userEmail)
-      .single();
+    // Limited to this account, and to people who have said yes.
+    const { data: people } = await supabaseAdmin
+      .from('parents')
+      .select('id, name, whatsapp')
+      .eq('family_id', account.id)
+      .eq('consent_status', 'accepted')
+      .in('id', loved_one_ids)
 
-    if (!family) {
-      return NextResponse.json({ success: false, error: "No family" });
+    if (!people || people.length === 0) {
+      return NextResponse.json({ success: false, error: 'They need to reply YES to Rooh on WhatsApp first.' }, { status: 409 })
     }
 
-    // Fetch all parents for this family
-    const { data: parents } = await supabaseAdmin
-      .from("parents")
-      .select("*")
-      .eq("family_id", family.id)
-      .order("created_at", { ascending: true })
+    const sentTo: string[] = []
+    const failed: string[] = []
 
-    if (!parents || parents.length === 0) {
-      return NextResponse.json({ success: false, error: "No parents found" });
-    }
-
-    // Send prompt to all connected parents
-    for (const parent of parents) {
-      const response = await fetch(
-        `https://graph.facebook.com/v18.0/${process.env.WHATSAPP_PHONE_ID}/messages`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env.WHATSAPP_API_KEY}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            messaging_product: "whatsapp",
-            to: parent.whatsapp,
-            type: "template",
-            template: {
-              name: "rooh_prompt",
-              language: { code: "en" },
-              components: [{
-                type: "body",
-                parameters: [
-                  { type: "text", text: parent.name.split(" ")[0] },
-                  { type: "text", text: prompt },
-                ],
-              }],
-            },
-          }),
-        },
-      );
-
-      const data = await response.json();
-      if (!response.ok) {
-        console.error(`WhatsApp send failed for ${parent.name}:`, data);
+    for (const person of people) {
+      const sent = await sendWhatsAppTemplate(person.whatsapp, 'rooh_prompt', [firstName(person.name), text])
+      if (!sent) {
+        failed.push(person.name)
+        continue
       }
+      sentTo.push(person.name)
+      await supabaseAdmin.from('prompt_log').insert({
+        family_id: account.id,
+        parent_id: person.id,
+        prompt_text: text,
+        prompt_category: 'manual',
+      })
     }
 
-    await supabaseAdmin.from("prompt_log").insert({
-      family_id: family.id,
-      prompt_text: prompt,
-      prompt_category: "manual",
-    });
-
-    return NextResponse.json({ success: true });
-
+    if (sentTo.length === 0) {
+      return NextResponse.json({ success: false, error: 'WhatsApp could not send this. Please try again.' }, { status: 502 })
+    }
+    return NextResponse.json({ success: true, sentTo, failed })
   } catch (err) {
-    console.error("SEND PROMPT ERROR:", err);
-    return NextResponse.json({ success: false });
+    console.error('Send prompt error:', err)
+    return NextResponse.json({ success: false, error: 'Something went wrong. Please try again.' }, { status: 500 })
   }
 }

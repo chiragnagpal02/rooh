@@ -373,7 +373,7 @@ export default function Home() {
             marginBottom: "24px",
           }}
         >
-          Early access - free for founding families
+          Early access - free for founding members
         </p>
         <h1
           className="fade-up fade-up-delay-1"
@@ -386,7 +386,9 @@ export default function Home() {
             marginBottom: "24px",
           }}
         >
-          Your parents have a whole life
+          The people you love
+          <br />
+          have a whole life
           <br />
           you know nothing about.
         </h1>
@@ -400,8 +402,8 @@ export default function Home() {
             margin: "0 auto 48px",
           }}
         >
-          Their stories. Their memories. Where the documents are. What they want
-          you to know. Rooh keeps it all — so you always have them, even when
+          Their stories. Their memories. The things they want you to know. Rooh
+          keeps it all, in their own voice, so you always have them, even when
           you cannot be there.
         </p>
 
@@ -498,7 +500,7 @@ export default function Home() {
             margin: "0 0 32px",
           }}
         >
-          Are your parents happy? Not "fine" - actually happy?
+          The people you love - are they happy? Not &quot;fine&quot; - actually happy?
         </p>
         <p
           className="fade-up fade-up-delay-1"
@@ -510,8 +512,8 @@ export default function Home() {
             margin: "0 0 32px",
           }}
         >
-          Do you know what their childhood was like? What they sacrificed for
-          you? What they never told you about themselves?
+          Do you know what your mother&apos;s childhood was like? How your
+          grandfather fell in love? What your oldest friend has never told you?
         </p>
         <p
           className="fade-up fade-up-delay-2"
@@ -523,9 +525,8 @@ export default function Home() {
             margin: 0,
           }}
         >
-          Do you know if they are facing any illness? Which medicines they take
-          or who their doctor is? If something happened tonight - would you know
-          what to do?
+          If something happened to one of them tonight, would you know what to do?
+          Which medicines they take? Who their doctor is?
         </p>
       </section>
 
@@ -557,13 +558,13 @@ export default function Home() {
         {[
           {
             num: "01",
-            title: "Your parent talks",
+            title: "They talk",
             desc: "They send a voice note on WhatsApp - in their own language, in their own words. No app to download. No login. Just talk.",
           },
           {
             num: "02",
             title: "Rooh listens",
-            desc: "AI transcribes and organises everything automatically - life stories, practical information, personal wishes - into your family archive.",
+            desc: "AI transcribes and organises everything automatically - life stories, practical information, personal wishes - into your private archive.",
           },
           {
             num: "03",
@@ -649,7 +650,7 @@ export default function Home() {
             color: "#7F77DD",
             bg: "#F5F4FF",
             title: "Their stories",
-            desc: "Childhood memories. How they met. What life was like before you were born. The things you always meant to ask but never found the right moment.",
+            desc: "Childhood memories. First loves. The years before you knew them. The things you always meant to ask but never found the right moment.",
           },
           {
             color: "#1D9E75",
@@ -661,7 +662,7 @@ export default function Home() {
             color: "#BA7517",
             bg: "#FFFBEB",
             title: "Their wishes",
-            desc: "What they want the family to know. Messages for grandchildren. Things they never found the right moment to say. Kept in their exact words, forever.",
+            desc: "What they want you to know. Messages for the people they love. Things they never found the right moment to say. Kept in their exact words.",
           },
         ].map((pillar, i) => (
           <div
@@ -697,6 +698,37 @@ export default function Home() {
             </p>
           </div>
         ))}
+        <div className="fade-up" style={{ marginTop: "48px" }}>
+          <p
+            style={{
+              fontFamily: "Georgia, serif",
+              fontSize: "20px",
+              color: "#1C1917",
+              margin: "0 0 16px",
+            }}
+          >
+            Who is it for? Anyone you love.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+            {["Parents", "Grandparents", "Partners", "Siblings", "Friends", "Mentors"].map(
+              (person) => (
+                <span
+                  key={person}
+                  style={{
+                    fontSize: "14px",
+                    color: "#57534E",
+                    background: "#FFF9F4",
+                    border: "0.5px solid #E8E0D5",
+                    borderRadius: "20px",
+                    padding: "8px 16px",
+                  }}
+                >
+                  {person}
+                </span>
+              ),
+            )}
+          </div>
+        </div>
       </section>
 
       <div
@@ -828,7 +860,7 @@ export default function Home() {
             },
             {
               title: "Your data, always",
-              desc: "Export or delete everything at any time. We never train AI on your family recordings.",
+              desc: "Export or delete everything at any time. We never train AI on your recordings.",
             },
             {
               title: "Encrypted storage",
@@ -836,7 +868,7 @@ export default function Home() {
             },
             {
               title: "No selling, ever",
-              desc: "Your family stories are not a product. We will never sell your data to third parties.",
+              desc: "Your stories are not a product. We will never sell your data to third parties.",
             },
           ].map((item, i) => (
             <div
@@ -927,7 +959,7 @@ export default function Home() {
             lineHeight: 1.6,
           }}
         >
-          Join families already preserving what matters most.
+          Start keeping the people who matter most.
           <br />
           Free during early access.
         </p>
@@ -1012,7 +1044,7 @@ export default function Home() {
           </text>
         </svg>
         <p style={{ fontSize: "13px", color: "#A8A29E", margin: "0 0 16px" }}>
-          The soul of your family, always with you.
+          The soul of the people you love, always with you.
         </p>
         <p style={{ fontSize: "12px", color: "#D6CEC4", margin: 0 }}>
           2026 Rooh. Made with care in Singapore.

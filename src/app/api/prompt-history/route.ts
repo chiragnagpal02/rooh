@@ -1,22 +1,15 @@
-import { NextRequest, NextResponse } from 'next/server'
+import { NextResponse } from 'next/server'
 import { supabaseAdmin } from '@/lib/supabase-admin'
+import { getSessionAccount } from '@/lib/account'
 
-export async function GET(req: NextRequest) {
-  const email = req.nextUrl.searchParams.get('email')
-  if (!email) return NextResponse.json({ prompts: [] })
-
-  const { data: family } = await supabaseAdmin
-    .from('families')
-    .select('id')
-    .eq('adult_child_email', email)
-    .single()
-
-  if (!family) return NextResponse.json({ prompts: [] })
+export async function GET() {
+  const { account, error, status } = await getSessionAccount()
+  if (!account) return NextResponse.json({ error, prompts: [] }, { status })
 
   const { data: prompts } = await supabaseAdmin
     .from('prompt_log')
     .select('*')
-    .eq('family_id', family.id)
+    .eq('family_id', account.id)
     .order('sent_at', { ascending: false })
     .limit(20)
 

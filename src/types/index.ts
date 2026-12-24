@@ -1,10 +1,18 @@
 export type RecordingType = 'story' | 'practical' | 'legacy' | 'mixed' | 'untagged'
 
-export interface Family {
+export type ConsentStatus = 'pending' | 'accepted' | 'stopped'
+
+/** Someone the account owner keeps an archive of. A row in the `parents` table. */
+export interface LovedOne {
   id: string
-  adult_child_email: string
-  adult_child_name: string
+  family_id: string
+  name: string
+  whatsapp: string
+  relationship: string | null
+  consent_status: ConsentStatus
+  consent_at: string | null
   created_at: string
+  last_active: string | null
 }
 
 export interface MedicalContact {
@@ -47,7 +55,7 @@ export interface ExtractedEntities {
 export interface Recording {
   id: string
   family_id: string
-  parent_id?: string
+  parent_id?: string | null
   audio_url: string | null
   language_detected: string | null
   transcript_original: string | null

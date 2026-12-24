@@ -126,7 +126,7 @@ export default function SettingsView({ userEmail }: Props) {
       <div style={{ background: 'white', border: '0.5px solid #E8E0D5', borderRadius: '16px', overflow: 'hidden' }}>
         <div style={{ padding: '16px 20px', borderBottom: '0.5px solid #F5F0EA' }}>
           <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: 0 }}>Notifications</p>
-          <p style={{ fontSize: '12px', color: '#A8A29E', margin: '4px 0 0' }}>Get notified when your parent records a new memory</p>
+          <p style={{ fontSize: '12px', color: '#A8A29E', margin: '4px 0 0' }}>Get notified when someone you love records a new memory</p>
         </div>
 
         {/* Email toggle */}

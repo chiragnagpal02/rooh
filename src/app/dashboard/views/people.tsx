@@ -1,13 +1,13 @@
 'use client'
 
 import { useState } from 'react'
-import { Parent } from '../page'
+import { ConsentStatus, LovedOne } from '@/types'
+import { RELATIONSHIPS, relationshipLabel } from '@/lib/relationships'
 
 interface Props {
-  familyId: string
-  parents: Parent[]
-  userEmail: string
-  onParentAdded: (parent: Parent) => void
+  lovedOnes: LovedOne[]
+  ownerName: string
+  onLovedOneAdded: (lovedOne: LovedOne) => void
 }
 
 const AVATAR_COLORS = [
@@ -17,47 +17,67 @@ const AVATAR_COLORS = [
   { bg: '#FAECE7', color: '#712B13' },
 ]
 
-export default function FamilyView({ familyId, parents, userEmail, onParentAdded }: Props) {
+const STATUS: Record<ConsentStatus, { label: string; detail: string; bg: string; color: string }> = {
+  pending: { label: 'Waiting for YES', detail: 'Nothing is saved until they reply YES', bg: '#FAEEDA', color: '#633806' },
+  accepted: { label: 'Active', detail: 'WhatsApp connected', bg: '#E1F5EE', color: '#085041' },
+  stopped: { label: 'Stopped', detail: 'They replied STOP. Saved memories are kept', bg: '#F1EFE8', color: '#444441' },
+}
+
+export default function PeopleView({ lovedOnes, ownerName, onLovedOneAdded }: Props) {
   const [showModal, setShowModal] = useState(false)
-  const [parentName, setParentName] = useState('')
-  const [parentWhatsapp, setParentWhatsapp] = useState('')
+  const [name, setName] = useState('')
+  const [relationship, setRelationship] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [whatsapp, setWhatsapp] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [successName, setSuccessName] = useState('')
+  const [added, setAdded] = useState<{ name: string; welcomeSent: boolean } | null>(null)
+  const [resend, setResend] = useState<Record<string, 'sending' | 'sent' | 'failed'>>({})
 
-  async function handleAddParent() {
-    if (!parentName || !parentWhatsapp) return
+  const canSubmit = !!name.trim() && !!whatsapp.trim() && !!relationship && confirmed && !submitting
+
+  async function handleResend(id: string) {
+    setResend(prev => ({ ...prev, [id]: 'sending' }))
+    try {
+      const res = await fetch('/api/welcome', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ loved_one_id: id })
+      })
+      setResend(prev => ({ ...prev, [id]: res.ok ? 'sent' : 'failed' }))
+    } catch {
+      setResend(prev => ({ ...prev, [id]: 'failed' }))
+    }
+  }
+
+  async function handleAdd() {
+    if (!canSubmit) return
     setSubmitting(true)
     setError('')
 
     try {
-      const res = await fetch('/api/add-parent', {
+      const res = await fetch('/api/add-loved-one', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          family_id: familyId,
-          name: parentName,
-          whatsapp: parentWhatsapp.replace(/\s/g, '').replace('+', ''),
+          name,
+          whatsapp,
+          relationship,
+          confirmed,
         })
       })
 
       const data = await res.json()
 
       if (!res.ok) {
-        if (data.code === '23505') {
-          setError('This WhatsApp number is already connected to another account.')
-        } else {
-          setError(data.error || 'Something went wrong. Please try again.')
-        }
+        setError(data.error || 'Something went wrong. Please try again.')
         setSubmitting(false)
         return
       }
 
-      onParentAdded(data.parent)
-      setSuccessName(parentName.split(' ')[0])
-      setParentName('')
-      setParentWhatsapp('')
-      setShowModal(false)
+      onLovedOneAdded(data.lovedOne)
+      setAdded({ name: name.trim().split(' ')[0], welcomeSent: data.welcomeSent })
+      closeModal()
       setSubmitting(false)
     } catch {
       setError('Something went wrong. Please try again.')
@@ -67,8 +87,10 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
 
   function closeModal() {
     setShowModal(false)
-    setParentName('')
-    setParentWhatsapp('')
+    setName('')
+    setWhatsapp('')
+    setRelationship('')
+    setConfirmed(false)
     setError('')
   }
 
@@ -88,33 +110,43 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
 
       {/* Success banner */}
-      {successName && (
+      {added && (
         <div style={{ background: '#F0FAF6', border: '0.5px solid #9FE1CB', borderRadius: '12px', padding: '14px 16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
           <span style={{ fontSize: '16px' }}>🙏</span>
           <p style={{ fontSize: '13px', color: '#085041', margin: 0 }}>
-            {successName} has been added and sent a welcome message on WhatsApp.
+            {added.welcomeSent
+              ? `${added.name} has been added. We've sent them a welcome message, and they can start once they reply YES.`
+              : `${added.name} has been added, but WhatsApp couldn't deliver the welcome message. You can send it again below.`}
           </p>
-          <button onClick={() => setSuccessName('')} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#9FE1CB', fontSize: '18px', cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>
+          <button onClick={() => setAdded(null)} style={{ marginLeft: 'auto', background: 'none', border: 'none', color: '#9FE1CB', fontSize: '18px', cursor: 'pointer', padding: 0, lineHeight: 1 }}>×</button>
         </div>
       )}
 
-      {/* Connected parents */}
+      {/* People */}
       <div style={{ background: 'white', border: '0.5px solid #E8E0D5', borderRadius: '16px', overflow: 'hidden' }}>
         <div style={{ padding: '16px 20px', borderBottom: '0.5px solid #F5F0EA' }}>
-          <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: 0 }}>Connected parents</p>
+          <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: 0 }}>People you love</p>
         </div>
 
-        {parents.map((parent, i) => {
+        {lovedOnes.length === 0 && (
+          <p style={{ padding: '20px', fontSize: '13px', color: '#78716C', margin: 0, lineHeight: 1.6 }}>
+            Nobody here yet. Add the first person whose stories you want to keep, {ownerName.split(' ')[0]}.
+          </p>
+        )}
+
+        {lovedOnes.map((person, i) => {
+          const status = STATUS[person.consent_status]
+          const relation = relationshipLabel(person.relationship)
           const avatarStyle = AVATAR_COLORS[i % AVATAR_COLORS.length]
           return (
             <div
-              key={parent.id}
+              key={person.id}
               style={{
                 padding: '16px 20px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '14px',
-                borderBottom: i < parents.length - 1 ? '0.5px solid #F5F0EA' : 'none'
+                borderBottom: i < lovedOnes.length - 1 ? '0.5px solid #F5F0EA' : 'none'
               }}
             >
               <div style={{
@@ -123,20 +155,34 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
                 justifyContent: 'center', fontSize: '15px', fontFamily: 'Georgia, serif',
                 color: avatarStyle.color, fontWeight: 500, flexShrink: 0
               }}>
-                {parent.name.charAt(0)}
+                {person.name.charAt(0)}
               </div>
               <div style={{ flex: 1 }}>
-                <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: '0 0 2px' }}>{parent.name}</p>
-                <p style={{ fontSize: '12px', color: '#A8A29E', margin: 0 }}>+{parent.whatsapp} · WhatsApp connected</p>
+                <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: '0 0 2px' }}>{person.name}
+                  {relation && <span style={{ fontWeight: 400, color: '#78716C' }}> · {relation}</span>}
+                </p>
+                <p style={{ fontSize: '12px', color: '#A8A29E', margin: 0 }}>+{person.whatsapp} · {status.detail}</p>
+                {person.consent_status === 'pending' && (
+                  <button
+                    onClick={() => handleResend(person.id)}
+                    disabled={resend[person.id] === 'sending' || resend[person.id] === 'sent'}
+                    style={{ marginTop: '6px', padding: 0, background: 'none', border: 'none', fontSize: '12px', color: '#1D9E75', cursor: 'pointer' }}
+                  >
+                    {resend[person.id] === 'sending' ? 'Sending...'
+                      : resend[person.id] === 'sent' ? 'Welcome message sent ✓'
+                        : resend[person.id] === 'failed' ? "Couldn't send. Try again"
+                          : 'Send welcome message again'}
+                  </button>
+                )}
               </div>
-              <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', background: '#E1F5EE', color: '#085041', flexShrink: 0 }}>
-                Active
+              <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', background: status.bg, color: status.color, flexShrink: 0 }}>
+                {status.label}
               </span>
             </div>
           )
         })}
 
-        {/* Add parent button */}
+        {/* Add button */}
         <div style={{ padding: '12px 20px', borderTop: '0.5px solid #F5F0EA' }}>
           <button
             onClick={() => setShowModal(true)}
@@ -147,7 +193,7 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
               alignItems: 'center', justifyContent: 'center', gap: '6px'
             }}
           >
-            <span style={{ fontSize: '16px', lineHeight: 1 }}>+</span> Add another parent
+            <span style={{ fontSize: '16px', lineHeight: 1 }}>+</span> Add someone you love
           </button>
         </div>
       </div>
@@ -163,7 +209,7 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
         </button>
       </div>
 
-      {/* Add parent modal */}
+      {/* Add modal */}
       {showModal && (
         <div
           onClick={closeModal}
@@ -181,10 +227,10 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
             }}
           >
             <h2 style={{ fontFamily: 'Georgia, serif', fontSize: '20px', fontWeight: 400, color: '#1C1917', margin: '0 0 6px' }}>
-              Add another parent
+              Add someone you love
             </h2>
             <p style={{ fontSize: '13px', color: '#78716C', margin: '0 0 24px', lineHeight: 1.6 }}>
-              They'll receive a WhatsApp welcome message and can start sending voice notes right away.
+              They&apos;ll get a welcome message on WhatsApp, and can start sending voice notes once they reply YES.
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -192,26 +238,38 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
                 <label style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>Their name</label>
                 <input
                   type="text"
-                  placeholder="e.g. Papa, Nani, Dadi"
-                  value={parentName}
-                  onChange={e => setParentName(e.target.value)}
+                  placeholder="e.g. Papa, Nani, Rahul"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
                   style={inputStyle}
                   autoFocus
                 />
+              </div>
+              <div>
+                <label htmlFor="relationship" style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>They are your...</label>
+                <select id="relationship" value={relationship} onChange={e => setRelationship(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+                  <option value="">Choose one</option>
+                  {RELATIONSHIPS.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+                </select>
               </div>
               <div>
                 <label style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>Their WhatsApp number</label>
                 <input
                   type="tel"
                   placeholder="e.g. 919876543210"
-                  value={parentWhatsapp}
-                  onChange={e => setParentWhatsapp(e.target.value)}
+                  value={whatsapp}
+                  onChange={e => setWhatsapp(e.target.value)}
                   style={inputStyle}
                 />
                 <p style={{ fontSize: '12px', color: '#A8A29E', margin: '6px 0 0' }}>
                   Include country code without "+". e.g. 91 for India, 65 for Singapore.
                 </p>
               </div>
+
+              <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '13px', color: '#57534E', lineHeight: 1.5, cursor: 'pointer' }}>
+                <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} style={{ marginTop: '3px', accentColor: '#1D9E75' }} />
+                They&apos;re an adult, and they know I&apos;m adding them to Rooh.
+              </label>
 
               {error && (
                 <p style={{ fontSize: '13px', color: '#DC2626', margin: 0 }}>{error}</p>
@@ -225,13 +283,13 @@ export default function FamilyView({ familyId, parents, userEmail, onParentAdded
                   Cancel
                 </button>
                 <button
-                  onClick={handleAddParent}
-                  disabled={submitting || !parentName || !parentWhatsapp}
+                  onClick={handleAdd}
+                  disabled={!canSubmit}
                   style={{
                     flex: 1, padding: '12px', background: '#1C1917', color: '#FDF8F3',
                     border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 500,
-                    cursor: submitting || !parentName || !parentWhatsapp ? 'not-allowed' : 'pointer',
-                    opacity: submitting || !parentName || !parentWhatsapp ? 0.5 : 1
+                    cursor: canSubmit ? 'pointer' : 'not-allowed',
+                    opacity: canSubmit ? 1 : 0.5
                   }}
                 >
                   {submitting ? 'Adding...' : 'Add & send welcome'}

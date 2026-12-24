@@ -58,7 +58,7 @@ export default function LoginPage() {
             <text x="24" y="27" fontFamily="Georgia, serif" fontSize="26" fontWeight="400" fill="#1C1917" letterSpacing="1">Rooh</text>
           </svg>
           <p style={{ fontSize: '13px', color: '#78716C', margin: 0 }}>
-            The soul of your family, always with you.
+            The soul of the people you love, always with you.
           </p>
         </div>
 
@@ -83,7 +83,7 @@ export default function LoginPage() {
             margin: '0 0 24px',
             lineHeight: 1.5
           }}>
-            Enter your email and password to access your family archive.
+            Enter your email and password to access your archive.
           </p>
 
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

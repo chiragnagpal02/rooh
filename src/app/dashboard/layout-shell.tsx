@@ -3,33 +3,30 @@
 import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase";
-import { Recording } from "@/types";
-import { Parent } from "./page";
+import { LovedOne, Recording } from "@/types";
 import MemoriesView from "./views/memories";
 import ImportantInfoView from "./views/important-info";
 import PromptsView from "./views/prompts";
-import FamilyView from "./views/family";
+import PeopleView from "./views/people";
 import HealthView from "./views/health";
 import SettingsView from "./views/settings";
 import SpotlightTour from "./components/SpotlightTour";
-import GettingStartedChecklist from "./components/GettingStartedChecklist";
 
-type View = "memories" | "info" | "prompts" | "family" | "health" | "settings";
+type View = "memories" | "info" | "prompts" | "people" | "health" | "settings";
 
 interface Props {
   recordings: Recording[];
-  parents: Parent[];
-  familyId: string;
+  lovedOnes: LovedOne[];
   userEmail: string;
   lastActive: string | null;
   loading: boolean;
-  adultName: string;
+  ownerName: string;
   checklistDismissed: boolean;
   tourCompleted: boolean;
   onDismissChecklist: () => void;
   onCompleteTour: () => void;
   onMarkSeen: (id: string) => void;
-  onParentAdded: (parent: Parent) => void;
+  onLovedOneAdded: (lovedOne: LovedOne) => void;
 }
 
 function formatLastActive(dateStr: string | null) {
@@ -57,7 +54,7 @@ const NAV_ITEMS: {
     key: "memories",
     label: "Memories",
     description:
-      "All voice notes your parent has recorded — transcribed, summarised, and searchable.",
+      "Every voice note from the people you love — transcribed, summarised, and searchable.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
         <path
@@ -115,7 +112,7 @@ const NAV_ITEMS: {
     key: "prompts",
     label: "Prompts",
     description:
-      "Send your parent a gentle question on WhatsApp to inspire their next memory.",
+      "Send someone you love a gentle question on WhatsApp to inspire their next memory.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
         <path
@@ -128,10 +125,10 @@ const NAV_ITEMS: {
     ),
   },
   {
-    key: "family",
-    label: "Family",
+    key: "people",
+    label: "People",
     description:
-      "Manage connected parents and invite family members to share the archive.",
+      "The people whose stories you are keeping — family, friends, anyone you love.",
     icon: (
       <svg width="20" height="20" viewBox="0 0 16 16" fill="none">
         <circle cx="8" cy="5" r="2.5" stroke="currentColor" strokeWidth="1.5" />
@@ -168,7 +165,7 @@ const VIEW_TITLES: Record<View, string> = {
   info: "Important info",
   health: "Health log",
   prompts: "Prompts",
-  family: "Family",
+  people: "People",
   settings: "Settings",
 };
 
@@ -258,18 +255,17 @@ function InfoTooltip({ description }: { description: string }) {
 
 export default function LayoutShell({
   recordings,
-  parents,
-  familyId,
+  lovedOnes,
   userEmail,
   lastActive,
   loading,
-  adultName,
+  ownerName,
   tourCompleted,
   checklistDismissed,
   onDismissChecklist,
   onCompleteTour,
   onMarkSeen,
-  onParentAdded,
+  onLovedOneAdded,
 }: Props) {
   const [view, setView] = useState<View>("memories");
   const [collapsed, setCollapsed] = useState(false);
@@ -278,21 +274,19 @@ export default function LayoutShell({
   const newCount = recordings.filter((r) => (r as any).is_new).length;
 
   const archiveTitle =
-    parents.length === 0
-      ? "Your archive"
-      : parents.length === 1
-        ? `${parents[0].name}'s archive`
-        : parents.length === 2
-          ? `${parents[0].name} & ${parents[1].name}'s archive`
-          : "Family archive";
+    lovedOnes.length === 1
+      ? `${lovedOnes[0].name}'s archive`
+      : lovedOnes.length === 2
+        ? `${lovedOnes[0].name} & ${lovedOnes[1].name}'s archive`
+        : "Your archive";
 
-  const mostRecentParent = parents.reduce(
+  const mostRecent = lovedOnes.reduce(
     (latest, p) => {
       if (!p.last_active) return latest;
       if (!latest?.last_active) return p;
       return p.last_active > latest.last_active ? p : latest;
     },
-    null as Parent | null,
+    null as LovedOne | null,
   );
 
   const currentNavItem = NAV_ITEMS.find((i) => i.key === view)!;
@@ -543,7 +537,7 @@ export default function LayoutShell({
               </h1>
             </div>
 
-            {mostRecentParent && lastActive && (
+            {mostRecent && lastActive && (
               <div
                 style={{ display: "flex", alignItems: "center", gap: "6px" }}
               >
@@ -556,7 +550,7 @@ export default function LayoutShell({
                   }}
                 />
                 <span style={{ fontSize: "12px", color: "#A8A29E" }}>
-                  {mostRecentParent.name.split(" ")[0]} last recorded{" "}
+                  {mostRecent.name.split(" ")[0]} last recorded{" "}
                   {formatLastActive(lastActive)}
                 </span>
               </div>
@@ -592,9 +586,7 @@ export default function LayoutShell({
             {view === "memories" && (
               <MemoriesView
                 recordings={recordings}
-                parents={parents}
-                userEmail={userEmail}
-                adultName={adultName}
+                lovedOnes={lovedOnes}
                 loading={loading}
                 onMarkSeen={onMarkSeen}
                 checklistDismissed={checklistDismissed}
@@ -602,17 +594,20 @@ export default function LayoutShell({
                 onGoToPrompts={() => setView("prompts")}
               />
             )}
-            {view === "info" && <ImportantInfoView recordings={recordings} />}
-            {view === "health" && (
-              <HealthView recordings={recordings} parents={parents} />
+            {view === "info" && (
+              <ImportantInfoView recordings={recordings} lovedOnes={lovedOnes} />
             )}
-            {view === "prompts" && <PromptsView userEmail={userEmail} />}
-            {view === "family" && (
-              <FamilyView
-                familyId={familyId}
-                parents={parents}
-                userEmail={userEmail}
-                onParentAdded={onParentAdded}
+            {view === "health" && (
+              <HealthView recordings={recordings} lovedOnes={lovedOnes} />
+            )}
+            {view === "prompts" && (
+              <PromptsView userEmail={userEmail} lovedOnes={lovedOnes} />
+            )}
+            {view === "people" && (
+              <PeopleView
+                lovedOnes={lovedOnes}
+                ownerName={ownerName}
+                onLovedOneAdded={onLovedOneAdded}
               />
             )}
             {view === "settings" && <SettingsView userEmail={userEmail} />}

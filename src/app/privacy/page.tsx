@@ -168,7 +168,7 @@ export default function PrivacyPolicy() {
           <ul style={{ paddingLeft: "20px", marginBottom: "16px" }}>
             <li>Providing and improving the Service</li>
             <li>Processing voice notes via WhatsApp</li>
-            <li>AI-based classification and organization of family archives</li>
+            <li>AI-based classification and organization of your archive</li>
             <li>Sending service-related communications</li>
             <li>Analytics and understanding user behavior</li>
             <li>Compliance with legal obligations</li>
@@ -213,7 +213,7 @@ export default function PrivacyPolicy() {
             5. AI Processing & Classification
           </h2>
           <p>
-            Rooh uses AI services (OpenAI Whisper for transcription, Claude for classification) to organize your family archives. We do not use your family recordings or personal data to train AI models. Your data is processed only to provide the Service.
+            Rooh uses AI services (OpenAI Whisper for transcription, Claude for classification) to organize your archive. We do not use your recordings or personal data to train AI models. Your data is processed only to provide the Service.
           </p>
 
           {/* Third-Party Services */}
@@ -270,7 +270,7 @@ export default function PrivacyPolicy() {
             <li>Access your personal information</li>
             <li>Correct inaccurate data</li>
             <li>Request deletion of your data</li>
-            <li>Export your family archive</li>
+            <li>Export your archive</li>
             <li>Opt-out of marketing communications</li>
             <li>Withdraw consent at any time</li>
           </ul>
@@ -295,7 +295,7 @@ export default function PrivacyPolicy() {
             9. Data Retention
           </h2>
           <p>
-            We retain your personal information for as long as necessary to provide the Service and comply with legal obligations. You can request deletion of your account and data at any time. Upon deletion, your family archive will be permanently removed from our servers.
+            We retain your personal information for as long as necessary to provide the Service and comply with legal obligations. You can request deletion of your account and data at any time. Upon deletion, your archive will be permanently removed from our servers.
           </p>
 
           {/* International Transfers */}
@@ -368,7 +368,7 @@ export default function PrivacyPolicy() {
         }}
       >
         <p style={{ fontSize: "13px", color: "#A8A29E", margin: "0 0 16px" }}>
-          The soul of your family, always with you.
+          The soul of the people you love, always with you.
         </p>
         <p style={{ fontSize: "12px", color: "#D6CEC4", margin: 0 }}>
           2026 Rooh. Made with care in Singapore.

@@ -36,18 +36,18 @@ export async function POST(req: NextRequest) {
           </p>
           
           <p style="font-size: 16px; line-height: 1.7; margin: 0 0 16px;">
-            You are among the first people who believe that our parents' stories, 
-            memories, and everything they carry deserve to be kept safe - not 
+            You are among the first people who believe that the stories of the people we love, 
+            their memories, and everything they carry deserve to be kept safe - not 
             lost quietly with time.
           </p>
 
           <p style="font-size: 16px; line-height: 1.7; margin: 0 0 16px;">
-            We are in early access right now, testing with a small group of families. 
+            We are in early access right now, testing with a small group of people. 
             You will hear from me personally when your spot is ready.
           </p>
 
           <p style="font-size: 16px; line-height: 1.7; margin: 0 0 32px;">
-            In the meantime - call your parents.
+            In the meantime - call someone you love.
           </p>
 
           <p style="font-size: 16px; line-height: 1.7; margin: 0;">
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
 
           <hr style="border: none; border-top: 1px solid #E5E7EB; margin: 32px 0;">
           <p style="font-size: 12px; color: #9CA3AF;">
-            Rooh - The soul of your family, always with you.
+            Rooh - The soul of the people you love, always with you.
           </p>
         </div>
       `

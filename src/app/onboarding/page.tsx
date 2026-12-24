@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowser } from '@/lib/supabase'
+import { RELATIONSHIPS } from '@/lib/relationships'
 
 type Step = 1 | 2 | 3 | 4
 
@@ -25,8 +26,8 @@ const COUNTRIES = [
 ]
 
 interface ConfirmModalProps {
-  parentName: string
-  parentNumber: string
+  personName: string
+  personNumber: string
   onConfirm: () => void
   onEdit: () => void
   loading: boolean
@@ -69,7 +70,7 @@ function PhoneInput({
   )
 }
 
-function ConfirmModal({ parentName, parentNumber, onConfirm, onEdit, loading }: ConfirmModalProps) {
+function ConfirmModal({ personName, personNumber, onConfirm, onEdit, loading }: ConfirmModalProps) {
   return (
     <div style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
@@ -83,7 +84,7 @@ function ConfirmModal({ parentName, parentNumber, onConfirm, onEdit, loading }: 
         <div style={{ textAlign: 'center', marginBottom: '20px' }}>
           <div style={{ fontSize: '32px', marginBottom: '12px' }}>🙏</div>
           <h2 style={{ fontFamily: 'Georgia, serif', fontSize: '20px', fontWeight: 400, color: '#1C1917', margin: '0 0 6px' }}>
-            Ready to connect {parentName.split(' ')[0]}?
+            Ready to connect {personName.split(' ')[0]}?
           </h2>
           <p style={{ fontSize: '13px', color: '#78716C', margin: 0, lineHeight: 1.6 }}>
             We'll send a welcome WhatsApp message to this number
@@ -92,9 +93,9 @@ function ConfirmModal({ parentName, parentNumber, onConfirm, onEdit, loading }: 
 
         {/* Number confirmation */}
         <div style={{ background: '#F0FAF6', border: '0.5px solid #9FE1CB', borderRadius: '12px', padding: '14px 16px', marginBottom: '20px', textAlign: 'center' }}>
-          <p style={{ fontSize: '12px', color: '#085041', margin: '0 0 4px', fontWeight: 500 }}>{parentName}</p>
+          <p style={{ fontSize: '12px', color: '#085041', margin: '0 0 4px', fontWeight: 500 }}>{personName}</p>
           <p style={{ fontSize: '18px', color: '#1C1917', margin: 0, fontWeight: 500, letterSpacing: '0.02em' }}>
-            +{parentNumber}
+            +{personNumber}
           </p>
         </div>
 
@@ -133,20 +134,26 @@ export default function OnboardingPage() {
   const [userEmail, setUserEmail] = useState('')
   const [showConfirm, setShowConfirm] = useState(false)
 
-  const [adultName, setAdultName] = useState('')
-  const [parentName, setParentName] = useState('')
+  const [ownerName, setOwnerName] = useState('')
+  const [personName, setPersonName] = useState('')
 
-  // Parent WhatsApp — split into country + number
-  const [parentCountry, setParentCountry] = useState(COUNTRIES[0])
-  const [parentNumber, setParentNumber] = useState('')
+  const [relationship, setRelationship] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const [welcomeSent, setWelcomeSent] = useState(true)
 
-  // Adult WhatsApp — split into country + number
-  const [adultCountry, setAdultCountry] = useState(COUNTRIES[1]) // default Singapore
-  const [adultNumber, setAdultNumber] = useState('')
+  // Their WhatsApp — split into country + number
+  const [personCountry, setPersonCountry] = useState(COUNTRIES[0])
+  const [personNumber, setPersonNumber] = useState('')
+
+  // Your WhatsApp — split into country + number
+  const [ownerCountry, setOwnerCountry] = useState(COUNTRIES[1]) // default Singapore
+  const [ownerNumber, setOwnerNumber] = useState('')
 
   // Combined numbers
-  const parentWhatsapp = `${parentCountry.code}${parentNumber.replace(/\s/g, '')}`
-  const adultWhatsapp = adultNumber ? `${adultCountry.code}${adultNumber.replace(/\s/g, '')}` : ''
+  const personWhatsapp = `${personCountry.code}${personNumber.replace(/\s/g, '')}`
+  const ownerWhatsapp = ownerNumber ? `${ownerCountry.code}${ownerNumber.replace(/\s/g, '')}` : ''
+
+  const step2Ready = !!personName.trim() && !!personNumber.trim() && !!relationship && confirmed
 
   useEffect(() => { checkAuth() }, [])
 
@@ -169,56 +176,55 @@ export default function OnboardingPage() {
     setError('')
 
     try {
-      const { data: newFamily, error: familyError } = await supabase
+      // A `families` row is the account; `adult_child_*` is its owner. It may
+      // already exist if an earlier attempt failed on the next step.
+      const { data: existing } = await supabase
         .from('families')
-        .insert({
-          adult_child_email: userEmail,
-          adult_child_name: adultName,
-          adult_child_whatsapp: adultWhatsapp || null,
-          notify_email: true,
-          notify_whatsapp: !!adultWhatsapp,
-        })
-        .select()
-        .single()
+        .select('id')
+        .eq('adult_child_email', userEmail)
+        .maybeSingle()
 
-      if (familyError) {
-        setError(`Error: ${familyError.message} (code: ${familyError.code})`)
-        setLoading(false)
-        return
-      }
+      if (!existing) {
+        const { error: accountError } = await supabase
+          .from('families')
+          .insert({
+            adult_child_email: userEmail,
+            adult_child_name: ownerName,
+            adult_child_whatsapp: ownerWhatsapp || null,
+            notify_email: true,
+            notify_whatsapp: !!ownerWhatsapp,
+          })
 
-      const { data: newParent, error: parentError } = await supabase
-        .from('parents')
-        .insert({
-          family_id: newFamily.id,
-          name: parentName,
-          whatsapp: parentWhatsapp,
-        })
-        .select()
-        .single()
-
-      if (parentError) {
-        if (parentError.code === '23505') {
-          setError('This WhatsApp number is already connected to another account.')
-        } else {
-          setError(`Error: ${parentError.message} (code: ${parentError.code})`)
+        if (accountError) {
+          console.error('Account error:', accountError)
+          setError('Something went wrong. Please try again.')
+          setStep(2)
+          setLoading(false)
+          return
         }
+      }
+
+      const res = await fetch('/api/add-loved-one', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: personName, whatsapp: personWhatsapp, relationship, confirmed })
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        // Step 2 is where the error shows and where they can fix it.
+        setError(data.error || 'Something went wrong. Please try again.')
+        setStep(2)
         setLoading(false)
         return
       }
 
-      if (newParent) {
-        await fetch('/api/welcome', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ parent_id: newParent.id })
-        })
-      }
-
+      setWelcomeSent(data.welcomeSent)
       setStep(4)
     } catch (err) {
       console.error('Caught error:', err)
-      setError(`Unexpected error: ${String(err)}`)
+      setError('Something went wrong. Please try again.')
+      setStep(2)
       setLoading(false)
     }
   }
@@ -248,8 +254,8 @@ export default function OnboardingPage() {
       {/* Confirmation modal */}
       {showConfirm && (
         <ConfirmModal
-          parentName={parentName}
-          parentNumber={parentWhatsapp}
+          personName={personName}
+          personNumber={personWhatsapp}
           onConfirm={handleFinish}
           onEdit={() => setShowConfirm(false)}
           loading={loading}
@@ -277,7 +283,7 @@ export default function OnboardingPage() {
           <div style={{ background: '#F0FAF6', border: '0.5px solid #9FE1CB', borderRadius: '12px', padding: '14px 16px', marginBottom: '24px', display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
             <span style={{ fontSize: '16px', flexShrink: 0, marginTop: '1px' }}>🙏</span>
             <p style={{ fontSize: '13px', color: '#085041', margin: 0, lineHeight: 1.6 }}>
-              Your account is ready — you just need to connect your first parent to get started. This takes about 2 minutes.
+              Your account is ready — you just need to add the first person whose stories you want to keep. This takes about 2 minutes.
             </p>
           </div>
         )}
@@ -302,59 +308,70 @@ export default function OnboardingPage() {
               First, tell us your name
             </h1>
             <p style={{ fontSize: '14px', color: '#78716C', margin: '0 0 28px', lineHeight: 1.6 }}>
-              This is how we'll personalise your family archive.
+              This is how we'll personalise your archive.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
               <div>
                 <label style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>Your name</label>
-                <input type="text" placeholder="e.g. Chirag" value={adultName} onChange={e => setAdultName(e.target.value)} style={inputStyle} autoFocus />
+                <input type="text" placeholder="e.g. Chirag" value={ownerName} onChange={e => setOwnerName(e.target.value)} style={inputStyle} autoFocus />
               </div>
-              <button onClick={() => adultName && setStep(2)} disabled={!adultName} style={{ ...btnStyle, opacity: !adultName ? 0.5 : 1 }}>
+              <button onClick={() => ownerName && setStep(2)} disabled={!ownerName} style={{ ...btnStyle, opacity: !ownerName ? 0.5 : 1 }}>
                 Continue
               </button>
             </div>
           </div>
         )}
 
-        {/* Step 2 — Parent details */}
+        {/* Step 2 — Who to start with */}
         {step === 2 && (
           <div style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '22px', fontWeight: 400, color: '#1C1917', margin: '0 0 8px' }}>
-              Now, tell us about your parent
+              Who would you like to start with?
             </h1>
             <p style={{ fontSize: '14px', color: '#78716C', margin: '0 0 4px', lineHeight: 1.6 }}>
               We'll connect them via WhatsApp so they can start sharing memories in their own language, at their own pace.
             </p>
             <p style={{ fontSize: '13px', color: '#A8A29E', margin: '0 0 24px', lineHeight: 1.5 }}>
-              You can add more family members from your dashboard later.
+              You can add more people later.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               <div>
                 <label style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>Their name</label>
-                <input type="text" placeholder="e.g. Amma, Papa, Maa" value={parentName} onChange={e => setParentName(e.target.value)} style={inputStyle} autoFocus />
+                <input type="text" placeholder="e.g. Amma, Nani, Rahul" value={personName} onChange={e => setPersonName(e.target.value)} style={inputStyle} autoFocus />
+              </div>
+              <div>
+                <label htmlFor="relationship" style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>They are your...</label>
+                <select id="relationship" value={relationship} onChange={e => setRelationship(e.target.value)} style={{ ...inputStyle, cursor: 'pointer' }}>
+                  <option value="">Choose one</option>
+                  {RELATIONSHIPS.map(r => <option key={r.key} value={r.key}>{r.label}</option>)}
+                </select>
               </div>
               <div>
                 <label style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>Their WhatsApp number</label>
                 <PhoneInput
-                  country={parentCountry}
-                  onCountryChange={setParentCountry}
-                  number={parentNumber}
-                  onNumberChange={setParentNumber}
+                  country={personCountry}
+                  onCountryChange={setPersonCountry}
+                  number={personNumber}
+                  onNumberChange={setPersonNumber}
                   placeholder="e.g. 9876543210"
                 />
                 <p style={{ fontSize: '12px', color: '#A8A29E', margin: '6px 0 0' }}>
                   Enter the number without the country code — we've got that covered.
                 </p>
               </div>
+              <label style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', fontSize: '13px', color: '#57534E', lineHeight: 1.5, cursor: 'pointer' }}>
+                <input type="checkbox" checked={confirmed} onChange={e => setConfirmed(e.target.checked)} style={{ marginTop: '3px', accentColor: '#1D9E75' }} />
+                They&apos;re an adult, and they know I&apos;m adding them to Rooh.
+              </label>
               {error && <p style={{ fontSize: '13px', color: '#DC2626', margin: 0 }}>{error}</p>}
               <div style={{ display: 'flex', gap: '10px' }}>
                 <button onClick={() => setStep(1)} style={{ ...btnStyle, background: 'transparent', color: '#78716C', border: '0.5px solid #D6CEC4', width: 'auto', padding: '14px 20px' }}>
                   Back
                 </button>
                 <button
-                  onClick={() => parentName && parentNumber && setStep(3)}
-                  disabled={!parentName || !parentNumber}
-                  style={{ ...btnStyle, flex: 1, opacity: !parentName || !parentNumber ? 0.5 : 1 }}
+                  onClick={() => step2Ready && setStep(3)}
+                  disabled={!step2Ready}
+                  style={{ ...btnStyle, flex: 1, opacity: step2Ready ? 1 : 0.5 }}
                 >
                   Continue
                 </button>
@@ -370,7 +387,7 @@ export default function OnboardingPage() {
               Where should we notify you?
             </h1>
             <p style={{ fontSize: '14px', color: '#78716C', margin: '0 0 4px', lineHeight: 1.6 }}>
-              Get a WhatsApp message when {parentName} records a new memory.
+              Get a WhatsApp message when {personName} records a new memory.
             </p>
             <p style={{ fontSize: '13px', color: '#A8A29E', margin: '0 0 24px', lineHeight: 1.5 }}>
               Optional — you'll always get email notifications. You can change this later in Settings.
@@ -386,16 +403,16 @@ export default function OnboardingPage() {
                 <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', background: '#E1F5EE', color: '#085041' }}>On</span>
               </div>
 
-              {/* Adult WhatsApp — optional, with country picker */}
+              {/* Your WhatsApp — optional, with country picker */}
               <div>
                 <label style={{ fontSize: '13px', color: '#78716C', display: 'block', marginBottom: '6px' }}>
                   Your WhatsApp number <span style={{ color: '#A8A29E' }}>(optional)</span>
                 </label>
                 <PhoneInput
-                  country={adultCountry}
-                  onCountryChange={setAdultCountry}
-                  number={adultNumber}
-                  onNumberChange={setAdultNumber}
+                  country={ownerCountry}
+                  onCountryChange={setOwnerCountry}
+                  number={ownerNumber}
+                  onNumberChange={setOwnerNumber}
                   placeholder="e.g. 91234567"
                 />
               </div>
@@ -409,7 +426,7 @@ export default function OnboardingPage() {
                   disabled={loading}
                   style={{ ...btnStyle, flex: 1, opacity: loading ? 0.5 : 1 }}
                 >
-                  {adultNumber ? 'Finish setup' : 'Skip for now'}
+                  {ownerNumber ? 'Finish setup' : 'Skip for now'}
                 </button>
               </div>
             </div>
@@ -423,21 +440,23 @@ export default function OnboardingPage() {
               🙏
             </div>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '24px', fontWeight: 400, color: '#1C1917', margin: '0 0 12px' }}>
-              Rooh is ready, {adultName}.
+              Rooh is ready, {ownerName}.
             </h1>
             <p style={{ fontSize: '15px', color: '#57534E', margin: '0 0 16px', lineHeight: 1.6 }}>
-              We've saved {parentName}'s details.
+              We've saved {personName}'s details.
             </p>
             <p style={{ fontSize: '14px', color: '#78716C', margin: '0 0 12px', lineHeight: 1.6, background: '#F0FAF6', padding: '12px 16px', borderRadius: '10px', border: '0.5px solid #9FE1CB' }}>
-              {parentName} will receive a welcome message on WhatsApp and can start recording memories right away.
+              {welcomeSent
+                ? `We've sent ${personName} a welcome message on WhatsApp. They can start recording once they reply YES.`
+                : `WhatsApp couldn't deliver the welcome message to ${personName}. You can send it again from People in your dashboard.`}
             </p>
-            {adultNumber && (
+            {ownerNumber && (
               <p style={{ fontSize: '13px', color: '#A8A29E', margin: '0 0 12px', lineHeight: 1.5 }}>
-                You'll get a WhatsApp notification each time {parentName} records something new.
+                You'll get a WhatsApp notification each time {personName} records something new.
               </p>
             )}
             <p style={{ fontSize: '13px', color: '#A8A29E', margin: '0 0 28px', lineHeight: 1.5 }}>
-              You can manage notifications and add more family members from your dashboard.
+              You can manage notifications and add more people from your dashboard.
             </p>
             <button onClick={() => router.push('/dashboard')} style={btnStyle}>
               Go to your archive

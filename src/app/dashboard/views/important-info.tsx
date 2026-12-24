@@ -1,35 +1,38 @@
 'use client'
 
-import { Recording } from '@/types'
+import { LovedOne, Recording } from '@/types'
 
-function aggregateEntities(recordings: Recording[]) {
-  const entities = {
-    medical: [] as any[], medicines: [] as any[], insurance: [] as any[],
-    bank: [] as any[], contacts: [] as any[], property: [] as any[],
-  }
+const KEYS = ['medical', 'medicines', 'insurance', 'bank', 'contacts', 'property'] as const
+type Key = (typeof KEYS)[number]
+type Entry = { item: any; person: string }
+
+function aggregateEntities(recordings: Recording[], lovedOnes: LovedOne[]) {
+  const nameById = Object.fromEntries(lovedOnes.map(p => [p.id, p.name]))
+  const entities = Object.fromEntries(KEYS.map(k => [k, []])) as unknown as Record<Key, Entry[]>
+  const seen = new Set<string>()
+
   recordings.forEach(r => {
-    const e = r.extracted_entities
-    if (!e) return
-    if (e.medical) entities.medical.push(...e.medical)
-    if (e.medicines) entities.medicines.push(...e.medicines)
-    if (e.insurance) entities.insurance.push(...e.insurance)
-    if (e.bank) entities.bank.push(...e.bank)
-    if (e.contacts) entities.contacts.push(...e.contacts)
-    if (e.property) entities.property.push(...e.property)
-  })
-  Object.keys(entities).forEach(key => {
-    const k = key as keyof typeof entities
-    entities[k] = entities[k].filter((item, index, self) =>
-      index === self.findIndex(t => JSON.stringify(t) === JSON.stringify(item))
-    )
+    const personId = r.parent_id ?? 'unknown'
+    KEYS.forEach(key => {
+      r.extracted_entities?.[key]?.forEach(item => {
+        // Includes the person, so two people's details are never merged.
+        const id = JSON.stringify([key, personId, item])
+        if (seen.has(id)) return
+        seen.add(id)
+        entities[key].push({ item, person: nameById[personId] || 'Your loved one' })
+      })
+    })
   })
   return entities
 }
 
-interface Props { recordings: Recording[] }
+interface Props {
+  recordings: Recording[]
+  lovedOnes: LovedOne[]
+}
 
-export default function ImportantInfoView({ recordings }: Props) {
-  const entities = aggregateEntities(recordings)
+export default function ImportantInfoView({ recordings, lovedOnes }: Props) {
+  const entities = aggregateEntities(recordings, lovedOnes)
   const hasData = Object.values(entities).some(arr => arr.length > 0)
 
   const sections = [
@@ -45,7 +48,7 @@ export default function ImportantInfoView({ recordings }: Props) {
     return (
       <div style={{ textAlign: 'center', padding: '60px 0', background: 'white', borderRadius: '16px', border: '0.5px solid #E8E0D5' }}>
         <p style={{ fontFamily: 'Georgia, serif', fontSize: '20px', color: '#1C1917', margin: '0 0 8px' }}>No information extracted yet</p>
-        <p style={{ fontSize: '14px', color: '#A8A29E', margin: 0 }}>As your parent records voice notes mentioning doctors, medicines, or bank details — they'll appear here automatically.</p>
+        <p style={{ fontSize: '14px', color: '#A8A29E', margin: 0 }}>When someone you love mentions doctors, medicines, or bank details in a voice note, they'll appear here automatically.</p>
       </div>
     )
   }
@@ -54,7 +57,7 @@ export default function ImportantInfoView({ recordings }: Props) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       <div style={{ background: '#F0FAF6', border: '0.5px solid #9FE1CB', borderRadius: '12px', padding: '14px 16px' }}>
         <p style={{ fontSize: '13px', color: '#085041', margin: 0 }}>
-          This information is automatically extracted from all of your parent's voice recordings. Keep this page handy — it's your family's emergency reference.
+          This information is automatically extracted from voice notes and can contain mistakes. Check anything important with them directly.
         </p>
       </div>
       {sections.map(({ key, label, color, bg, render }) => {
@@ -68,9 +71,10 @@ export default function ImportantInfoView({ recordings }: Props) {
               <span style={{ fontSize: '12px', color: '#A8A29E', marginLeft: 'auto' }}>{items.length} {items.length === 1 ? 'entry' : 'entries'}</span>
             </div>
             <div style={{ padding: '12px 20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {items.map((item: any, i: number) => (
+              {items.map(({ item, person }, i) => (
                 <div key={i} style={{ background: bg, borderRadius: '8px', padding: '10px 14px', fontSize: '13px', color: color, lineHeight: 1.5 }}>
                   {render(item)}
+                  <span style={{ display: 'block', fontSize: '11px', opacity: 0.75, marginTop: '2px' }}>{person}</span>
                 </div>
               ))}
             </div>

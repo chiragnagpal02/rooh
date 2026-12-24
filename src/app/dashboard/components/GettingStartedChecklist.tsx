@@ -5,14 +5,16 @@ import { useState } from "react";
 const ROOH_NUMBER = "+65 8276 5445";
 
 interface Props {
-  parentName: string;
+  personName: string;
+  hasAccepted: boolean;
   hasRecordings: boolean;
   onDismiss: () => void;
   onGoToPrompts: () => void;
 }
 
 export default function GettingStartedChecklist({
-  parentName,
+  personName,
+  hasAccepted,
   hasRecordings,
   onDismiss,
   onGoToPrompts,
@@ -20,17 +22,19 @@ export default function GettingStartedChecklist({
   const [copied, setCopied] = useState(false);
   const [collapsed, setCollapsed] = useState(true); // ← collapsed by default
 
+  const firstName = personName.split(" ")[0];
+
   const steps = [
     {
       id: "connected",
-      label: `Connect ${parentName.split(" ")[0]}`,
-      detail: "Done! Your parent is connected to Rooh.",
-      done: true,
+      label: `${firstName} says yes`,
+      detail: `We've sent ${firstName} a welcome message. Nothing is saved until they reply YES.`,
+      done: hasAccepted,
     },
     {
       id: "share",
       label: "Share the Rooh WhatsApp number",
-      detail: `Tell ${parentName.split(" ")[0]} to save this number and send a voice note.`,
+      detail: `Tell ${firstName} to save this number, reply YES, and send a voice note.`,
       done: copied,
       action: (
         <div
@@ -79,7 +83,7 @@ export default function GettingStartedChecklist({
     {
       id: "prompt",
       label: "Send your first prompt",
-      detail: `Ask ${parentName.split(" ")[0]} a question to get the first memory started.`,
+      detail: `Ask ${firstName} a question to get the first memory started.`,
       done: false,
       action: (
         <button
@@ -103,7 +107,7 @@ export default function GettingStartedChecklist({
     {
       id: "memory",
       label: "Wait for the first memory",
-      detail: `Once ${parentName.split(" ")[0]} sends a voice note, it'll appear right here.`,
+      detail: `Once ${firstName} sends a voice note, it'll appear right here.`,
       done: hasRecordings,
     },
   ];

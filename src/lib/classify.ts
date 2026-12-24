@@ -1,5 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { ClassificationResult } from "@/types";
+import { relationshipLabel } from "./relationships";
+
+export const CLAUDE_MODEL = "claude-sonnet-4-6";
 
 const anthropic = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY!,
@@ -8,9 +11,13 @@ const anthropic = new Anthropic({
 export async function classifyRecording(
   transcript: string,
   language: string,
+  speaker: { name: string; relationship?: string | null; ownerName: string },
 ): Promise<ClassificationResult> {
-  const prompt = `You are processing a voice recording for Rooh — a family memory archive app.
-An elderly parent sent this voice note to preserve their stories and information for their adult child.
+  const relationship = relationshipLabel(speaker.relationship);
+  const prompt = `You are processing a voice recording for Rooh — a private archive of the people someone loves.
+${speaker.name} sent this voice note to preserve their stories and information for ${speaker.ownerName}.
+${relationship ? `${speaker.name}'s relationship to ${speaker.ownerName}: ${relationship.toLowerCase()}.` : "Their relationship is not known, so do not assume one."}
+Refer to the speaker as ${speaker.name}. Do not assume their age, gender, or any family tie beyond what is stated.
 
 Transcript (language: ${language}):
 "${transcript}"
@@ -19,7 +26,7 @@ Analyse this transcript and return a JSON object with exactly these fields:
 
 {
   "primary_type": one of "story" | "practical" | "legacy" | "mixed" | "untagged",
-  "story_tags": array of relevant tags from ["childhood", "marriage", "career", "faith", "festivals", "values", "family", "travel"],
+  "story_tags": array of relevant tags from ["childhood", "marriage", "career", "faith", "festivals", "values", "family", "travel", "friendship", "love", "lessons"],
   "legacy_tags": array from ["farewell", "ceremony", "possession", "letter", "grandchildren", "wishes"],
   "extracted_entities": {
     "insurance": [{ "provider": "", "number": "", "type": "" }],
@@ -39,14 +46,14 @@ Analyse this transcript and return a JSON object with exactly these fields:
 
 Rules:
 - primary_type is "mixed" if the recording contains both personal stories AND practical information
-- primary_type is "legacy" if the parent is leaving a message or expressing wishes
+- primary_type is "legacy" if the speaker is leaving a message or expressing wishes
 - primary_type is "untagged" only if the content is completely unclear
 - For legacy recordings, keep english_summary very brief — just note it is a personal message
 - Only populate extracted_entities fields that are actually mentioned — leave others as empty arrays
 - Return ONLY valid JSON, no extra text`;
 
   const response = await anthropic.messages.create({
-    model: "claude-sonnet-4-6",
+    model: CLAUDE_MODEL,
     max_tokens: 1000,
     messages: [{ role: "user", content: prompt }],
   });

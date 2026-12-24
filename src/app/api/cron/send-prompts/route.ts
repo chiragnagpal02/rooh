@@ -1,155 +1,139 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { supabaseAdmin } from '@/lib/supabase-admin'
 import Anthropic from '@anthropic-ai/sdk'
+import { supabaseAdmin } from '@/lib/supabase-admin'
+import { firstName } from '@/lib/account'
+import { CLAUDE_MODEL } from '@/lib/classify'
+import { pickQuestion } from '@/lib/prompts'
+import { relationshipLabel } from '@/lib/relationships'
+import { sendWhatsAppTemplate } from '@/lib/whatsapp'
+import { LovedOne } from '@/types'
 
 const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY! })
 
+const MIN_DAYS_BETWEEN: Record<string, number> = { 'Every 2 weeks': 13, 'Every month': 27 }
+
 export async function GET(req: NextRequest) {
   // Verify this is called by Vercel cron
-  const authHeader = req.headers.get('authorization')
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  const secret = process.env.CRON_SECRET
+  if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   const now = new Date()
-  const todayUTC = now.toISOString()
 
-  // Fetch all families with an active schedule
-  const { data: families, error } = await supabaseAdmin
+  const { data: accounts, error } = await supabaseAdmin
     .from('families')
-    .select('*, parents(name, whatsapp)')
+    .select('id, adult_child_name, prompt_schedule, parents(id, name, whatsapp, relationship, consent_status)')
     .not('prompt_schedule', 'is', null)
     .eq('prompt_schedule_paused', false)
 
-  if (error || !families) {
+  if (error || !accounts) {
     console.error('Cron fetch error:', error)
-    return NextResponse.json({ error: 'Failed to fetch families' }, { status: 500 })
+    return NextResponse.json({ error: 'Failed to fetch accounts' }, { status: 500 })
   }
 
-  const results: { familyId: string; status: string }[] = []
+  const results: { accountId: string; status: string }[] = []
 
-  for (const family of families) {
+  for (const account of accounts) {
     try {
-      const schedule = family.prompt_schedule as {
+      const schedule = account.prompt_schedule as {
         day: string; time: string; frequency: string; timezone: string
       }
 
-      // Check if today is the scheduled day in the parent's timezone
-      const nowInTz = new Date(now.toLocaleString('en-US', { timeZone: schedule.timezone }))
-      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
-      const todayInTz = dayNames[nowInTz.getDay()]
-
-      if (todayInTz !== schedule.day) {
-        results.push({ familyId: family.id, status: 'skipped: wrong day' })
+      const today = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: schedule.timezone }).format(now)
+      if (today !== schedule.day) {
+        results.push({ accountId: account.id, status: 'skipped: wrong day' })
         continue
       }
 
-      // Check frequency — for every 2 weeks / monthly, check last sent
-      if (schedule.frequency !== 'Every week') {
-        const { data: lastPrompt } = await supabaseAdmin
+      // Decided once per account, before anyone is messaged, so that sending to
+      // the first person cannot block the others.
+      const minDays = MIN_DAYS_BETWEEN[schedule.frequency]
+      if (minDays) {
+        const { data: last } = await supabaseAdmin
           .from('prompt_log')
           .select('sent_at')
-          .eq('family_id', family.id)
+          .eq('family_id', account.id)
           .eq('prompt_category', 'scheduled')
           .order('sent_at', { ascending: false })
           .limit(1)
-          .single()
+          .maybeSingle()
 
-        if (lastPrompt) {
-          const lastSent = new Date(lastPrompt.sent_at)
-          const daysSinceLast = Math.floor((now.getTime() - lastSent.getTime()) / (1000 * 60 * 60 * 24))
-
-          if (schedule.frequency === 'Every 2 weeks' && daysSinceLast < 13) {
-            results.push({ familyId: family.id, status: 'skipped: too soon (2 weeks)' })
-            continue
-          }
-          if (schedule.frequency === 'Every month' && daysSinceLast < 27) {
-            results.push({ familyId: family.id, status: 'skipped: too soon (monthly)' })
-            continue
-          }
+        const daysSince = last
+          ? Math.floor((now.getTime() - new Date(last.sent_at).getTime()) / 86_400_000)
+          : Infinity
+        if (daysSince < minDays) {
+          results.push({ accountId: account.id, status: `skipped: too soon (${schedule.frequency})` })
+          continue
         }
       }
 
-      // Fetch recent prompt history to avoid repetition
-      const { data: recentPrompts } = await supabaseAdmin
-        .from('prompt_log')
-        .select('prompt_text')
-        .eq('family_id', family.id)
-        .order('sent_at', { ascending: false })
-        .limit(10)
+      const people = (account.parents as LovedOne[]).filter(p => p.consent_status === 'accepted')
+      let sent = 0
 
-      const recentTopics = recentPrompts?.map(p => p.prompt_text).join('\n') || 'None yet'
+      for (const person of people) {
+        try {
+          const question = await writeQuestion(person, account.adult_child_name)
+          const ok = await sendWhatsAppTemplate(person.whatsapp, 'rooh_prompt', [firstName(person.name), question])
+          if (!ok) continue
 
-      // Generate a personalised prompt via Claude
-      const parentNames = (family.parents as any[]).map((p: any) => p.name).join(', ')
-      const response = await anthropic.messages.create({
-        model: 'claude-sonnet-4-20250514',
-        max_tokens: 200,
-        messages: [{
-          role: 'user',
-          content: `You are generating a WhatsApp prompt for an elderly parent named ${parentNames} to record a voice memory for their family.
-
-Recent prompts already sent (avoid similar topics):
-${recentTopics}
-
-Generate ONE warm, specific, open-ended question in English that invites a personal story or memory. Keep it under 2 sentences. Do not include greetings or sign-offs — just the question itself.`
-        }]
-      })
-
-      const promptText = response.content[0].type === 'text'
-        ? response.content[0].text.trim()
-        : 'What is a memory from your childhood that still makes you smile?'
-
-      // Send to all parents in this family
-      for (const parent of (family.parents as any[])) {
-        const waResponse = await fetch(
-          `https://graph.facebook.com/v18.0/${process.env.WHATSAPP_PHONE_ID}/messages`,
-          {
-            method: 'POST',
-            headers: {
-              Authorization: `Bearer ${process.env.WHATSAPP_API_KEY}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              messaging_product: 'whatsapp',
-              to: parent.whatsapp,
-              type: 'template',
-              template: {
-                name: 'rooh_prompt',
-                language: { code: 'en' },
-                components: [{
-                  type: 'body',
-                  parameters: [
-                    { type: 'text', text: parent.name.split(' ')[0] },
-                    { type: 'text', text: promptText },
-                  ],
-                }],
-              },
-            }),
-          }
-        )
-
-        if (!waResponse.ok) {
-          const err = await waResponse.json()
-          console.error(`WhatsApp failed for ${parent.name}:`, err)
+          sent++
+          await supabaseAdmin.from('prompt_log').insert({
+            family_id: account.id,
+            parent_id: person.id,
+            prompt_text: question,
+            prompt_category: 'scheduled',
+          })
+        } catch (err) {
+          // One person's failure must not stop the others.
+          console.error(`Scheduled prompt failed for person ${person.id}:`, err)
         }
       }
 
-      // Log to prompt_log
-      await supabaseAdmin.from('prompt_log').insert({
-        family_id: family.id,
-        prompt_text: promptText,
-        prompt_category: 'scheduled',
-      })
-
-      results.push({ familyId: family.id, status: 'sent' })
-
+      results.push({ accountId: account.id, status: `sent to ${sent} of ${people.length}` })
     } catch (err) {
-      console.error(`Error processing family ${family.id}:`, err)
-      results.push({ familyId: family.id, status: `error: ${String(err)}` })
+      console.error(`Error processing account ${account.id}:`, err)
+      results.push({ accountId: account.id, status: 'error' })
     }
   }
 
   console.log('Cron results:', results)
   return NextResponse.json({ success: true, processed: results.length, results })
+}
+
+/** Writes a question for one person, falling back to the library if Claude is unavailable. */
+async function writeQuestion(person: LovedOne, ownerName: string): Promise<string> {
+  const { data: recent } = await supabaseAdmin
+    .from('prompt_log')
+    .select('prompt_text')
+    .eq('parent_id', person.id)
+    .order('sent_at', { ascending: false })
+    .limit(10)
+
+  const alreadyAsked = recent?.map(p => p.prompt_text as string) ?? []
+  const relationship = relationshipLabel(person.relationship)
+
+  try {
+    const response = await anthropic.messages.create({
+      model: CLAUDE_MODEL,
+      max_tokens: 200,
+      messages: [{
+        role: 'user',
+        content: `You are writing a WhatsApp question that invites ${person.name} to record a voice memory for ${ownerName}.
+${relationship ? `${person.name} is ${ownerName}'s ${relationship.toLowerCase()}.` : 'Their relationship is not known, so do not assume one.'}
+Do not assume their age, gender, or any detail about their life.
+
+Questions already sent (avoid similar topics):
+${alreadyAsked.join('\n') || 'None yet'}
+
+Write ONE warm, specific, open-ended question in English that suits this relationship and invites a personal story or memory. Keep it under 2 sentences. Do not include greetings or sign-offs. Reply with the question only.`,
+      }],
+    })
+    const block = response.content[0]
+    if (block?.type === 'text' && block.text.trim()) return block.text.trim()
+  } catch (err) {
+    console.error('Question generation failed, using the library:', err)
+  }
+
+  return pickQuestion([person.relationship], alreadyAsked)
 }
