@@ -10,6 +10,7 @@ import PromptsView from "./views/prompts";
 import PeopleView from "./views/people";
 import HealthView from "./views/health";
 import SettingsView from "./views/settings";
+import PasskeyOffer from "@/components/passkey-offer";
 import ArchiveTitle from "./components/ArchiveTitle";
 import SpotlightTour from "./components/SpotlightTour";
 
@@ -701,6 +702,7 @@ export default function LayoutShell({
           })}
         </nav>
       </div>
+      {tourCompleted && <PasskeyOffer />}
       {!tourCompleted && (
         <SpotlightTour
           onComplete={onCompleteTour}

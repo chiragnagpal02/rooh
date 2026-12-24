@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import PasskeySettings from '@/components/passkey-settings'
 
 interface Props { userEmail: string }
 
@@ -202,6 +203,8 @@ export default function SettingsView({ userEmail }: Props) {
           </div>
         )}
       </div>
+
+      <PasskeySettings />
 
       {/* Change password */}
       <div style={{ background: 'white', border: '0.5px solid #E8E0D5', borderRadius: '16px', overflow: 'hidden' }}>

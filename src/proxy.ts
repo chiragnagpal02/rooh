@@ -2,6 +2,17 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { ACTIVITY_COOKIE, SERVER_IDLE_MS } from '@/lib/session'
 
+/** When this session was opened, by whichever method (password, passkey, email link). */
+function sessionStartedAt(accessToken: string | undefined): number {
+  try {
+    const payload = accessToken!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+    const { amr } = JSON.parse(atob(payload)) as { amr?: { timestamp?: number }[] }
+    return Math.max(0, ...(amr ?? []).map(entry => (entry.timestamp ?? 0) * 1000))
+  } catch {
+    return 0
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
   let response = NextResponse.next({ request })
@@ -37,7 +48,9 @@ export async function proxy(request: NextRequest) {
     const now = Date.now()
     const recorded = Number(request.cookies.get(ACTIVITY_COOKIE)?.value) || 0
     const signedInAt = user.last_sign_in_at ? Date.parse(user.last_sign_in_at) : 0
-    const lastActive = Math.max(recorded, signedInAt)
+    // Safe to read: getUser() above has just had this token checked by Supabase.
+    const { data: { session } } = await supabase.auth.getSession()
+    const lastActive = Math.max(recorded, signedInAt, sessionStartedAt(session?.access_token))
 
     if (now - lastActive > SERVER_IDLE_MS) {
       await supabase.auth.signOut({ scope: 'local' })

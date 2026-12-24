@@ -32,3 +32,5 @@ Database changes are in `supabase/migrations`. `/test` runs a transcript through
 - `NEXT_PUBLIC_ROOH_WHATSAPP_NUMBER`: optional, digits with country code. Shown in the introduction people send to those they add.
 
 People are signed out after 15 minutes without activity. The limit is in `src/lib/session.ts`, and is enforced by both `src/proxy.ts` and `src/components/idle-guard.tsx`.
+
+Face ID and fingerprint sign-in uses Supabase passkeys. Turn them on under Authentication > Passkeys with relying party ID `rooh.family` and origin `https://rooh.family`. Changing the ID later makes every saved passkey stop working.

@@ -1,8 +1,9 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createSupabaseBrowser } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
+import { deviceSupportsPasskeys, passkeyErrorMessage } from '@/lib/passkeys'
 
 export default function LoginForm({ notice }: { notice: string }) {
   const [email, setEmail] = useState('')
@@ -12,6 +13,23 @@ export default function LoginForm({ notice }: { notice: string }) {
   const [resetSent, setResetSent] = useState(false)
   const router = useRouter()
   const supabase = createSupabaseBrowser()
+
+  const [passkeySupported, setPasskeySupported] = useState(false)
+  useEffect(() => {
+    deviceSupportsPasskeys().then(setPasskeySupported)
+  }, [])
+
+  async function handlePasskey() {
+    setLoading(true)
+    setError('')
+    const { error } = await supabase.auth.signInWithPasskey()
+    if (error) {
+      setError(passkeyErrorMessage(error))
+      setLoading(false)
+    } else {
+      router.push('/dashboard')
+    }
+  }
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -158,6 +176,16 @@ export default function LoginForm({ notice }: { notice: string }) {
             >
               {loading ? 'Signing in...' : 'Sign in'}
             </button>
+            {passkeySupported && (
+              <button
+                type="button"
+                onClick={handlePasskey}
+                disabled={loading}
+                style={{ padding: '14px', background: 'white', color: '#1C1917', border: '1px solid #D6CEC4', borderRadius: '10px', fontSize: '15px', cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1 }}
+              >
+                Use Face ID or fingerprint
+              </button>
+            )}
             {error && (
               <p style={{ fontSize: '13px', color: '#DC2626', margin: 0, textAlign: 'center' }}>{error}</p>
             )}
