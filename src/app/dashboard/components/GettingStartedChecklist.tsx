@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 
-const ROOH_NUMBER = "+65 8276 5445";
 
 interface Props {
   personName: string;
   hasAccepted: boolean;
+  introductionHref: string;
   hasRecordings: boolean;
   onDismiss: () => void;
   onGoToPrompts: () => void;
@@ -15,70 +15,51 @@ interface Props {
 export default function GettingStartedChecklist({
   personName,
   hasAccepted,
+  introductionHref,
   hasRecordings,
   onDismiss,
   onGoToPrompts,
 }: Props) {
-  const [copied, setCopied] = useState(false);
+  const [introduced, setIntroduced] = useState(false);
   const [collapsed, setCollapsed] = useState(true); // ← collapsed by default
 
   const firstName = personName.split(" ")[0];
 
   const steps = [
     {
+      id: "introduce",
+      label: `Tell ${firstName} about Rooh`,
+      detail: "A quick message from you helps them trust ours.",
+      done: introduced || hasAccepted,
+      action: (
+        <a
+          href={introductionHref}
+          target="_blank"
+          rel="noopener"
+          onClick={() => setIntroduced(true)}
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            minHeight: "40px",
+            marginTop: "8px",
+            padding: "0 14px",
+            background: "#1D9E75",
+            color: "white",
+            borderRadius: "8px",
+            fontSize: "13px",
+            fontWeight: 500,
+            textDecoration: "none",
+          }}
+        >
+          Open WhatsApp
+        </a>
+      ),
+    },
+    {
       id: "connected",
       label: `${firstName} says yes`,
       detail: `We've sent ${firstName} a welcome message. Nothing is saved until they reply YES.`,
       done: hasAccepted,
-    },
-    {
-      id: "share",
-      label: "Share the Rooh WhatsApp number",
-      detail: `Tell ${firstName} to save this number, reply YES, and send a voice note.`,
-      done: copied,
-      action: (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            marginTop: "8px",
-          }}
-        >
-          <div
-            style={{
-              background: "#F0FAF6",
-              border: "0.5px solid #9FE1CB",
-              borderRadius: "8px",
-              padding: "8px 12px",
-              fontSize: "15px",
-              fontWeight: 500,
-              color: "#1C1917",
-              letterSpacing: "0.02em",
-            }}
-          >
-            {ROOH_NUMBER}
-          </div>
-          <button
-            onClick={() => {
-              navigator.clipboard.writeText(ROOH_NUMBER);
-              setCopied(true);
-            }}
-            style={{
-              padding: "8px 14px",
-              background: "#1C1917",
-              color: "#FDF8F3",
-              border: "none",
-              borderRadius: "8px",
-              fontSize: "12px",
-              fontWeight: 500,
-              cursor: "pointer",
-            }}
-          >
-            {copied ? "Copied ✓" : "Copy"}
-          </button>
-        </div>
-      ),
     },
     {
       id: "prompt",

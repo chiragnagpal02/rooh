@@ -212,7 +212,7 @@ export default function PromptsView({ userEmail, lovedOnes }: Props) {
   return (
     <div>
       {/* Tabs */}
-      <div style={{ display: "flex", gap: "0", marginBottom: "24px", borderBottom: "0.5px solid #E8E0D5" }}>
+      <div className="tab-row" style={{ display: "flex", gap: "0", marginBottom: "24px", borderBottom: "0.5px solid #E8E0D5" }}>
         {(["next", "schedule", "history"] as const).map((tab) => (
           <button
             key={tab}
@@ -271,6 +271,11 @@ export default function PromptsView({ userEmail, lovedOnes }: Props) {
                   </button>
                 )
               })}
+              {lovedOnes.length > 0 && canReceive.length === 0 && (
+                <p style={{ fontSize: "13px", color: "#78716C", margin: "4px 0 0", width: "100%", lineHeight: 1.5 }}>
+                  You can send questions once someone replies YES. Tell them about Rooh from the People tab.
+                </p>
+              )}
               {lovedOnes.length === 0 && (
                 <p style={{ fontSize: "13px", color: "#A8A29E", margin: 0 }}>Add someone in People first.</p>
               )}

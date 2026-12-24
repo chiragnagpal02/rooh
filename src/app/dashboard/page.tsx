@@ -13,6 +13,7 @@ export default function Dashboard() {
   const [checking, setChecking] = useState(true);
   const [userEmail, setUserEmail] = useState("");
   const [ownerName, setOwnerName] = useState("");
+  const [archiveName, setArchiveName] = useState<string | null>(null);
   const [lastActive, setLastActive] = useState<string | null>(null);
   const [checklistDismissed, setChecklistDismissed] = useState(false);
   const [tourCompleted, setTourCompleted] = useState(false);
@@ -37,7 +38,7 @@ export default function Dashboard() {
     const { data: family } = await supabase
       .from("families")
       .select(
-        "id, adult_child_name, is_pro, checklist_dismissed, tour_completed",
+        "id, adult_child_name, archive_name, checklist_dismissed, tour_completed",
       )
       .eq("adult_child_email", user.email)
       .single();
@@ -48,6 +49,7 @@ export default function Dashboard() {
     }
 
     setOwnerName(family.adult_child_name);
+    setArchiveName(family.archive_name);
     setChecking(false);
     setChecklistDismissed(family.checklist_dismissed ?? false);
     setTourCompleted(family.tour_completed ?? false);
@@ -90,13 +92,13 @@ async function handleCompleteTour() {
       <main
         style={{
           background: "#FDF8F3",
-          minHeight: "100vh",
+          minHeight: "100dvh",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        <p style={{ fontSize: "14px", color: "#A8A29E" }}>Loading...</p>
+        <p style={{ fontFamily: "Georgia, serif", fontSize: "26px", color: "#1C1917" }}>Rooh</p>
       </main>
     );
   }
@@ -107,6 +109,8 @@ return (
     lovedOnes={lovedOnes}
     userEmail={userEmail}
     ownerName={ownerName}
+    archiveName={archiveName}
+    onArchiveRenamed={setArchiveName}
     lastActive={lastActive}
     loading={loading}
     checklistDismissed={checklistDismissed}

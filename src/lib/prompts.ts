@@ -31,7 +31,6 @@ export const QUESTIONS: Question[] = [
   { text: 'Tell me about your own parents. What were they like when you were small?', for: PARENTS },
   { text: 'What surprised you most about becoming a parent?', for: PARENTS },
   { text: 'What is a recipe you know by heart, and who taught it to you?', for: PARENTS },
-  { text: 'What medicines do you take every day, and who is your main doctor?', for: [...PARENTS, ...GRANDPARENTS] },
   { text: 'If I ever needed your important papers, where would I find them?', for: [...PARENTS, ...GRANDPARENTS] },
 
   // Grandparents

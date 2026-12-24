@@ -2,6 +2,7 @@
 
 import { LovedOne, Recording, RecordingType } from "@/types";
 import { useState } from "react";
+import { introductionLink } from "@/lib/introduce";
 import GettingStartedChecklist from "../components/GettingStartedChecklist";
 
 const TYPE_CONFIG: Record<
@@ -154,9 +155,10 @@ export default function MemoriesView({
 
   return (
     <div>
-      {!checklistDismissed && (
+      {!checklistDismissed && lovedOnes.length > 0 && (
         <GettingStartedChecklist
-          personName={lovedOnes[0]?.name || "Your loved one"}
+          personName={lovedOnes[0].name}
+          introductionHref={introductionLink(lovedOnes[0].name, lovedOnes[0].whatsapp)}
           hasAccepted={lovedOnes.some((p) => p.consent_status === "accepted")}
           hasRecordings={recordings.length > 0}
           onDismiss={onDismissChecklist}
@@ -253,6 +255,7 @@ export default function MemoriesView({
 
       {/* Filter tabs */}
       <div
+        className="chip-row"
         style={{
           display: "flex",
           gap: "8px",

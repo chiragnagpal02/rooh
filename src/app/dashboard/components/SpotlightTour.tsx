@@ -3,57 +3,46 @@
 import { useState } from 'react'
 
 interface TourStep {
-  target: string
   title: string
   description: string
-  position: 'right' | 'top' | 'bottom'
 }
 
 const TOUR_STEPS: TourStep[] = [
   {
-    target: 'memories',
     title: 'Memories',
     description: 'Every voice note the people you love send on WhatsApp appears here — transcribed, summarised in English, and searchable.',
-    position: 'right',
   },
   {
-    target: 'health',
     title: 'Health log',
     description: 'Doctors, medicines, and symptoms are automatically extracted from voice notes and organised here. No forms needed.',
-    position: 'right',
   },
   {
-    target: 'prompts',
     title: 'Prompts',
     description: 'Send a gentle question on WhatsApp to inspire their next memory. Ask about childhood, first loves, recipes, life advice.',
-    position: 'right',
   },
   {
-    target: 'people',
     title: 'People',
     description: 'Add anyone whose stories you want to keep — a parent, a grandparent, your partner, a sibling, an old friend.',
-    position: 'right',
   },
 ]
 
 interface Props {
   onComplete: () => void
-  isMobile: boolean
 }
 
-export default function SpotlightTour({ onComplete, isMobile }: Props) {
+export default function SpotlightTour({ onComplete }: Props) {
   const [step, setStep] = useState(0)
   const current = TOUR_STEPS[step]
   const isLast = step === TOUR_STEPS.length - 1
 
   return (
-    <div style={{
+    <div className="sheet-backdrop" style={{
       position: 'fixed', inset: 0, zIndex: 1000,
       background: 'rgba(0,0,0,0.7)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       padding: '24px',
     }}>
-      <div style={{
+      <div className="sheet" style={{
         background: '#FFF9F4', border: '0.5px solid #E8E0D5',
         borderRadius: '20px', padding: '28px',
         width: '100%', maxWidth: '380px',

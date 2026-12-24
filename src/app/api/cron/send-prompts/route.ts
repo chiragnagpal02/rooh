@@ -126,7 +126,7 @@ Do not assume their age, gender, or any detail about their life.
 Questions already sent (avoid similar topics):
 ${alreadyAsked.join('\n') || 'None yet'}
 
-Write ONE warm, specific, open-ended question in English that suits this relationship and invites a personal story or memory. Keep it under 2 sentences. Do not include greetings or sign-offs. Reply with the question only.`,
+Write ONE warm, specific, open-ended question in English that suits this relationship and invites a personal story or memory. Keep it under 2 sentences. Never ask about health, medicines, money, insurance, or for any account or ID number. Do not include greetings or sign-offs. Reply with the question only.`,
       }],
     })
     const block = response.content[0]

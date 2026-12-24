@@ -5,11 +5,14 @@ const resend = new Resend(process.env.RESEND_API_KEY)
 
 export async function POST(req: NextRequest) {
   try {
-    const { email, name } = await req.json()
+    const body = await req.json()
+    const email = typeof body.email === 'string' ? body.email.trim() : ''
+    // Kept to plain text: this goes into an email subject.
+    const name = typeof body.name === 'string' ? body.name.replace(/[<>\r\n]/g, '').trim().slice(0, 60) : ''
 
-    if (!email) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return NextResponse.json(
-        { error: 'Email is required' },
+        { error: 'Please enter a valid email address' },
         { status: 400 }
       )
     }

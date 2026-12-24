@@ -118,7 +118,7 @@ export default function HealthView({ recordings, lovedOnes }: Props) {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: 'flex', gap: '0', marginBottom: '24px', borderBottom: '0.5px solid #E8E0D5' }}>
+      <div className="tab-row chip-row" style={{ display: 'flex', gap: '0', marginBottom: '24px', borderBottom: '0.5px solid #E8E0D5' }}>
         {tabs.map(tab => (
           <button
             key={tab.key}

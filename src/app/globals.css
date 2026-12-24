@@ -1,26 +1,138 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #FDF8F3;
+  --foreground: #1C1917;
+  color-scheme: light;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--background);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, a, select, label, [role="button"] {
+  touch-action: manipulation;
+}
+
+button:active:not(:disabled) {
+  opacity: 0.7;
+}
+
+:focus-visible {
+  outline: 2px solid #1D9E75 !important;
+  outline-offset: 2px;
+}
+
+/* Full-screen pages (sign in, onboarding, reset). 100dvh follows the browser bars. */
+.auth-page {
+  min-height: 100dvh !important;
+}
+
+/* Dialogs: centred on a computer, a sheet from the bottom on a phone. */
+.sheet {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.chip-row {
+  scrollbar-width: none;
+}
+.chip-row::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* iOS zooms the page when a field's text is smaller than 16px. */
+  input:not([type="checkbox"]), select, textarea {
+    font-size: 16px !important;
+  }
+
+  input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+  }
+
+  .auth-page {
+    align-items: flex-start !important;
+    padding: calc(40px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom)) !important;
+  }
+  .auth-card {
+    padding: 24px 20px !important;
+  }
+
+  .sheet-backdrop {
+    align-items: flex-end !important;
+    padding: 0 !important;
+  }
+  .sheet {
+    max-width: none !important;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0 !important;
+    border-bottom: none !important;
+    padding: 24px 20px calc(24px + env(safe-area-inset-bottom)) !important;
+    animation: sheet-up 0.25s ease-out;
+  }
+
+  /* Comfortable touch targets inside the app. */
+  .app-content button,
+  .sheet button {
+    min-height: 44px;
+  }
+  .app-content .switch {
+    min-height: 0;
+  }
+
+  .chip-row {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    margin-left: -16px;
+    margin-right: -16px;
+    padding: 0 16px;
+  }
+  .chip-row > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .tab-row > button {
+    flex: 1;
+    justify-content: center;
+    padding: 8px 4px !important;
+  }
+
+  .page-section {
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+  .hero-section {
+    padding: 56px 20px 48px !important;
+  }
+  .security-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet { animation: none !important; }
 }

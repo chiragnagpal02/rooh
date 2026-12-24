@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowser } from "@/lib/supabase";
 import { LovedOne, Recording } from "@/types";
@@ -10,6 +10,7 @@ import PromptsView from "./views/prompts";
 import PeopleView from "./views/people";
 import HealthView from "./views/health";
 import SettingsView from "./views/settings";
+import ArchiveTitle from "./components/ArchiveTitle";
 import SpotlightTour from "./components/SpotlightTour";
 
 type View = "memories" | "info" | "prompts" | "people" | "health" | "settings";
@@ -21,6 +22,8 @@ interface Props {
   lastActive: string | null;
   loading: boolean;
   ownerName: string;
+  archiveName: string | null;
+  onArchiveRenamed: (name: string | null) => void;
   checklistDismissed: boolean;
   tourCompleted: boolean;
   onDismissChecklist: () => void;
@@ -253,6 +256,16 @@ function InfoTooltip({ description }: { description: string }) {
   );
 }
 
+// Settings sits in the top bar on phones, which leaves five tabs.
+const MOBILE_TABS: View[] = ["memories", "prompts", "people", "health", "info"];
+
+/** The open tab lives in the URL, so the phone's back gesture moves between tabs. */
+function viewFromUrl(): View {
+  if (typeof window === "undefined") return "memories";
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  return NAV_ITEMS.find((i) => i.key === tab)?.key ?? "memories";
+}
+
 export default function LayoutShell({
   recordings,
   lovedOnes,
@@ -260,6 +273,8 @@ export default function LayoutShell({
   lastActive,
   loading,
   ownerName,
+  archiveName,
+  onArchiveRenamed,
   tourCompleted,
   checklistDismissed,
   onDismissChecklist,
@@ -267,18 +282,11 @@ export default function LayoutShell({
   onMarkSeen,
   onLovedOneAdded,
 }: Props) {
-  const [view, setView] = useState<View>("memories");
+  const [view, setViewState] = useState<View>(viewFromUrl);
   const [collapsed, setCollapsed] = useState(false);
   const router = useRouter();
   const supabase = createSupabaseBrowser();
   const newCount = recordings.filter((r) => (r as any).is_new).length;
-
-  const archiveTitle =
-    lovedOnes.length === 1
-      ? `${lovedOnes[0].name}'s archive`
-      : lovedOnes.length === 2
-        ? `${lovedOnes[0].name} & ${lovedOnes[1].name}'s archive`
-        : "Your archive";
 
   const mostRecent = lovedOnes.reduce(
     (latest, p) => {
@@ -289,10 +297,25 @@ export default function LayoutShell({
     null as LovedOne | null,
   );
 
-  const currentNavItem = NAV_ITEMS.find((i) => i.key === view)!;
+  useEffect(() => {
+    const onBack = () => {
+      setViewState(viewFromUrl());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener("popstate", onBack);
+    return () => window.removeEventListener("popstate", onBack);
+  }, []);
+
+  function setView(next: View) {
+    if (next !== view) {
+      window.history.pushState(null, "", next === "memories" ? "/dashboard" : `?tab=${next}`);
+      setViewState(next);
+    }
+    window.scrollTo(0, 0);
+  }
 
   async function handleSignOut() {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     router.push("/login");
   }
 
@@ -302,17 +325,18 @@ export default function LayoutShell({
     <>
       <style>{`
         .desktop-sidebar { display: flex; }
-        .mobile-bottomnav { display: none; }
+        .mobile-bottomnav, .mobile-settings { display: none; }
         @media (max-width: 768px) {
           .desktop-sidebar { display: none !important; }
-          .mobile-bottomnav { display: block !important; }
-          .main-content-pad { padding: 20px 16px 90px 16px !important; }
-          .mobile-page-desc { display: block !important; }
+          .mobile-bottomnav { display: flex; }
+          .mobile-settings { display: flex; }
+          .topbar { padding: calc(10px + env(safe-area-inset-top)) 16px 10px !important; }
+          .main-content-pad { padding: 16px 16px calc(84px + env(safe-area-inset-bottom)) !important; }
         }
       `}</style>
 
       <div
-        style={{ display: "flex", minHeight: "100vh", background: "#FDF8F3" }}
+        style={{ display: "flex", minHeight: "100dvh", background: "#FDF8F3" }}
       >
         {/* ── Desktop Sidebar ── */}
         <div
@@ -499,6 +523,7 @@ export default function LayoutShell({
         >
           {/* Topbar */}
           <div
+            className="topbar"
             style={{
               background: "#FDF8F3",
               borderBottom: "0.5px solid #E8E0D5",
@@ -511,7 +536,8 @@ export default function LayoutShell({
               zIndex: 10,
             }}
           >
-            <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <p
                 style={{
                   fontSize: "11px",
@@ -524,17 +550,31 @@ export default function LayoutShell({
               >
                 {VIEW_TITLES[view]}
               </p>
-              <h1
-                style={{
-                  fontFamily: "Georgia, serif",
-                  fontSize: "20px",
-                  fontWeight: 400,
-                  color: "#1C1917",
-                  margin: 0,
-                }}
-              >
-                {archiveTitle}
-              </h1>
+              <ArchiveTitle
+                name={archiveName}
+                ownerName={ownerName}
+                onRenamed={onArchiveRenamed}
+              />
+            </div>
+            <button
+              className="mobile-settings"
+              onClick={() => setView("settings")}
+              aria-label="Settings"
+              aria-current={view === "settings" ? "page" : undefined}
+              style={{
+                width: "44px",
+                height: "44px",
+                alignItems: "center",
+                justifyContent: "center",
+                flexShrink: 0,
+                background: "none",
+                border: "none",
+                color: view === "settings" ? "#1D9E75" : "#78716C",
+                cursor: "pointer",
+              }}
+            >
+              {NAV_ITEMS.find((i) => i.key === "settings")!.icon}
+            </button>
             </div>
 
             {mostRecent && lastActive && (
@@ -555,25 +595,11 @@ export default function LayoutShell({
                 </span>
               </div>
             )}
-
-            {/* Mobile page description */}
-            <p
-              className="mobile-page-desc"
-              style={{
-                fontSize: "12px",
-                color: "#A8A29E",
-                margin: 0,
-                lineHeight: 1.5,
-                display: "none",
-              }}
-            >
-              {currentNavItem.description}
-            </p>
           </div>
 
           {/* Page content */}
           <div
-            className="main-content-pad"
+            className="main-content-pad app-content"
             style={{
               flex: 1,
               padding: "32px 24px",
@@ -615,80 +641,54 @@ export default function LayoutShell({
         </div>
 
         {/* ── Mobile Bottom Nav ── */}
-        <div
+        <nav
           className="mobile-bottomnav"
+          aria-label="Main"
           style={{
             position: "fixed",
             bottom: 0,
             left: 0,
             right: 0,
             zIndex: 40,
-            display: "none",
-            height: "70px",
+            background: "#FFFDFB",
+            borderTop: "0.5px solid #E8E0D5",
             paddingBottom: "env(safe-area-inset-bottom)",
           }}
         >
-          {/* Curved SVG background */}
-          <svg
-            viewBox="0 0 390 70"
-            preserveAspectRatio="none"
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              width: "100%",
-              height: "100%",
-              zIndex: 0,
-            }}
-          >
-            <path d="M0,20 Q195,-20 390,20 L390,70 L0,70 Z" fill="#1C1917" />
-          </svg>
-
-          {/* Nav items */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "stretch",
-              position: "relative",
-              zIndex: 1,
-              height: "100%",
-              paddingTop: "8px",
-            }}
-          >
-            {NAV_ITEMS.map((item) => (
+          {MOBILE_TABS.map((key) => {
+            const item = NAV_ITEMS.find((i) => i.key === key)!;
+            const active = view === key;
+            return (
               <button
-                key={item.key}
-                onClick={() => setView(item.key)}
+                key={key}
+                onClick={() => setView(key)}
+                aria-current={active ? "page" : undefined}
                 style={{
                   flex: 1,
+                  height: "60px",
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: "3px",
-                  padding: "10px 4px 8px",
+                  gap: "4px",
                   background: "none",
                   border: "none",
                   cursor: "pointer",
-                  color: view === item.key ? "#1D9E75" : "#5F5E5A",
+                  color: active ? "#14805D" : "#78716C",
                   position: "relative",
                 }}
               >
                 {item.icon}
-                <span
-                  style={{
-                    fontSize: "10px",
-                    fontWeight: view === item.key ? 500 : 400,
-                  }}
-                >
+                <span style={{ fontSize: "11px", fontWeight: active ? 600 : 400 }}>
                   {item.label}
                 </span>
-                {item.key === "memories" && newCount > 0 && (
-                  <div
+                {key === "memories" && newCount > 0 && (
+                  <span
+                    aria-label={`${newCount} new`}
                     style={{
                       position: "absolute",
-                      top: "6px",
-                      right: "20%",
+                      top: "8px",
+                      left: "calc(50% + 8px)",
                       width: "8px",
                       height: "8px",
                       borderRadius: "50%",
@@ -697,14 +697,13 @@ export default function LayoutShell({
                   />
                 )}
               </button>
-            ))}
-          </div>
-        </div>
+            );
+          })}
+        </nav>
       </div>
       {!tourCompleted && (
         <SpotlightTour
           onComplete={onCompleteTour}
-          isMobile={typeof window !== "undefined" && window.innerWidth < 768}
         />
       )}
     </>

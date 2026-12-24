@@ -29,3 +29,6 @@ Database changes are in `supabase/migrations`. `/test` runs a transcript through
 
 - `META_APP_SECRET`: required. WhatsApp webhooks are rejected without it.
 - `WHATSAPP_TEMPLATE_SUFFIX`: optional, for example `_v2`, to switch to newly approved message templates.
+- `NEXT_PUBLIC_ROOH_WHATSAPP_NUMBER`: optional, digits with country code. Shown in the introduction people send to those they add.
+
+People are signed out after 15 minutes without activity. The limit is in `src/lib/session.ts`, and is enforced by both `src/proxy.ts` and `src/components/idle-guard.tsx`.

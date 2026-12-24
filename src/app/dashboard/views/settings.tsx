@@ -9,6 +9,9 @@ interface Props { userEmail: string }
 function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (val: boolean) => void }) {
   return (
     <button
+      className="switch"
+      role="switch"
+      aria-checked={enabled}
       onClick={() => onChange(!enabled)}
       style={{
         width: '44px', height: '24px', borderRadius: '12px', border: 'none', cursor: 'pointer',
@@ -25,6 +28,7 @@ function Toggle({ enabled, onChange }: { enabled: boolean; onChange: (val: boole
 }
 
 export default function SettingsView({ userEmail }: Props) {
+  const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [saving, setSaving] = useState(false)
@@ -90,10 +94,14 @@ export default function SettingsView({ userEmail }: Props) {
   async function handleChangePassword(e: React.FormEvent) {
     e.preventDefault()
     if (newPassword !== confirmPassword) { setMessage('Passwords do not match.'); return }
+    if (newPassword.length < 10) { setMessage('Use at least 10 characters.'); return }
     setSaving(true)
+    setMessage('')
+    const { error: wrongPassword } = await supabase.auth.signInWithPassword({ email: userEmail, password: currentPassword })
+    if (wrongPassword) { setMessage('Your current password is not right.'); setSaving(false); return }
     const { error } = await supabase.auth.updateUser({ password: newPassword })
     if (error) { setMessage(error.message) }
-    else { setMessage('Password updated successfully.'); setNewPassword(''); setConfirmPassword('') }
+    else { setMessage('Password updated successfully.'); setCurrentPassword(''); setNewPassword(''); setConfirmPassword('') }
     setSaving(false)
   }
 
@@ -202,19 +210,23 @@ export default function SettingsView({ userEmail }: Props) {
         </div>
         <form onSubmit={handleChangePassword} style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
           <div>
-            <p style={{ fontSize: '12px', color: '#78716C', margin: '0 0 6px' }}>New password</p>
-            <input type="password" placeholder="••••••••" value={newPassword} onChange={e => setNewPassword(e.target.value)} style={inputStyle} />
+            <p style={{ fontSize: '12px', color: '#78716C', margin: '0 0 6px' }}>Current password</p>
+            <input type="password" autoComplete="current-password" placeholder="••••••••" value={currentPassword} onChange={e => setCurrentPassword(e.target.value)} style={inputStyle} />
+          </div>
+          <div>
+            <p style={{ fontSize: '12px', color: '#78716C', margin: '0 0 6px' }}>New password (at least 10 characters)</p>
+            <input type="password" autoComplete="new-password" placeholder="••••••••" value={newPassword} onChange={e => setNewPassword(e.target.value)} style={inputStyle} />
           </div>
           <div>
             <p style={{ fontSize: '12px', color: '#78716C', margin: '0 0 6px' }}>Confirm new password</p>
-            <input type="password" placeholder="••••••••" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} style={inputStyle} />
+            <input type="password" autoComplete="new-password" placeholder="••••••••" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} style={inputStyle} />
           </div>
           {message && (
             <p style={{ fontSize: '13px', color: message.includes('successfully') ? '#085041' : '#DC2626', margin: 0 }}>{message}</p>
           )}
           <button
             type="submit"
-            disabled={saving || !newPassword || !confirmPassword}
+            disabled={saving || !currentPassword || !newPassword || !confirmPassword}
             style={{ padding: '11px', background: '#1C1917', color: '#FDF8F3', border: 'none', borderRadius: '10px', fontSize: '14px', fontWeight: 500, cursor: 'pointer', opacity: saving || !newPassword ? 0.6 : 1 }}
           >
             {saving ? 'Updating...' : 'Update password'}
@@ -222,12 +234,29 @@ export default function SettingsView({ userEmail }: Props) {
         </form>
       </div>
 
+      {/* All devices */}
+      <div style={{ background: 'white', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '16px 20px' }}>
+        <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: '0 0 4px' }}>Security</p>
+        <p style={{ fontSize: '12px', color: '#78716C', margin: '0 0 12px', lineHeight: 1.6 }}>
+          Rooh signs you out after 15 minutes without activity. Lost a phone, or used a shared computer? Sign out everywhere.
+        </p>
+        <button
+          onClick={async () => {
+            await supabase.auth.signOut({ scope: 'global' })
+            window.location.href = '/login'
+          }}
+          style={{ padding: '10px 16px', background: 'white', color: '#1C1917', border: '0.5px solid #D6CEC4', borderRadius: '10px', fontSize: '13px', cursor: 'pointer' }}
+        >
+          Sign out of all devices
+        </button>
+      </div>
+
       {/* Mobile sign out — only shown on mobile */}
       <div className="mobile-signout-section" style={{ display: 'none' }}>
         <button
           onClick={async () => {
             const supabase = createSupabaseBrowser()
-            await supabase.auth.signOut()
+            await supabase.auth.signOut({ scope: 'local' })
             window.location.href = '/login'
           }}
           style={{

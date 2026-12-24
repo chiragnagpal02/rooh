@@ -30,8 +30,8 @@ export default function ResetPasswordPage() {
       setError("Passwords do not match.");
       return;
     }
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 10) {
+      setError("Password must be at least 10 characters.");
       return;
     }
     setLoading(true);
@@ -62,6 +62,7 @@ export default function ResetPasswordPage() {
 
   return (
     <main
+      className="auth-page"
       style={{
         background: "#FDF8F3",
         minHeight: "100vh",
@@ -102,6 +103,7 @@ export default function ResetPasswordPage() {
         </div>
 
         <div
+          className="auth-card"
           style={{
             background: "#FFF9F4",
             border: "0.5px solid #E8E0D5",
@@ -197,6 +199,7 @@ export default function ResetPasswordPage() {
                   </label>
                   <input
                     type="password"
+                  autoComplete="new-password"
                     placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
@@ -218,6 +221,7 @@ export default function ResetPasswordPage() {
                   </label>
                   <input
                     type="password"
+                  autoComplete="new-password"
                     placeholder="••••••••"
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}

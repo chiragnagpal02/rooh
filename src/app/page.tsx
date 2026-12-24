@@ -13,16 +13,8 @@ export default function Home() {
   // Canvas Ref for proper React access
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // PostHog + Scroll + Observer
+  // Scroll + Observer
   useEffect(() => {
-    if (typeof window !== "undefined") {
-      posthog.init(process.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN!, {
-        api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
-        capture_pageview: true,
-        capture_pageleave: true,
-      });
-    }
-
     // Scroll animations
     const observer = new IntersectionObserver(
       (entries) => {
@@ -163,7 +155,7 @@ export default function Home() {
       });
       if (res.ok) {
         setSubmitted(true);
-        posthog.capture("waitlist_signup", { location, email });
+        posthog.capture("waitlist_signup", { location });
       } else {
         setError("Something went wrong. Please try again.");
       }
@@ -355,6 +347,7 @@ export default function Home() {
 
       {/* Hero */}
       <section
+        className="hero-section"
         style={{
           maxWidth: "680px",
           margin: "0 auto",
@@ -457,6 +450,7 @@ export default function Home() {
               <input
                 type="text"
                 placeholder="Your name"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 style={inputStyle}
@@ -464,6 +458,7 @@ export default function Home() {
               <input
                 type="email"
                 placeholder="Your email address"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -488,6 +483,7 @@ export default function Home() {
 
       {/* Pain */}
       <section
+        className="page-section"
         style={{ maxWidth: "680px", margin: "0 auto", padding: "80px 32px" }}
       >
         <p
@@ -540,6 +536,7 @@ export default function Home() {
 
       {/* How it works */}
       <section
+        className="page-section"
         style={{ maxWidth: "680px", margin: "0 auto", padding: "80px 32px" }}
       >
         <p
@@ -630,6 +627,7 @@ export default function Home() {
 
       {/* Three pillars */}
       <section
+        className="page-section"
         style={{ maxWidth: "680px", margin: "0 auto", padding: "80px 32px" }}
       >
         <p
@@ -741,6 +739,7 @@ export default function Home() {
 
       {/* Founder */}
       <section
+        className="page-section"
         style={{ maxWidth: "680px", margin: "0 auto", padding: "80px 32px" }}
       >
         <div
@@ -818,6 +817,7 @@ export default function Home() {
 
       {/* Security */}
       <section
+        className="page-section"
         style={{ maxWidth: "680px", margin: "0 auto", padding: "80px 32px" }}
       >
         <p
@@ -847,6 +847,7 @@ export default function Home() {
           We treat it that way.
         </p>
         <div
+          className="security-grid"
           style={{
             display: "grid",
             gridTemplateColumns: "repeat(2, 1fr)",
@@ -917,6 +918,7 @@ export default function Home() {
       {/* Final CTA */}
       <section
         id="waitlist"
+        className="page-section"
         style={{
           maxWidth: "680px",
           margin: "0 auto",
@@ -980,6 +982,7 @@ export default function Home() {
               <input
                 type="text"
                 placeholder="Your name"
+                autoComplete="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 style={inputStyle}
@@ -987,6 +990,7 @@ export default function Home() {
               <input
                 type="email"
                 placeholder="Your email address"
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required

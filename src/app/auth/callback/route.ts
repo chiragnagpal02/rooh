@@ -7,7 +7,9 @@ export async function GET(request: NextRequest) {
   const code = searchParams.get('code')
   const tokenHash = searchParams.get('token_hash')
   const type = searchParams.get('type')
-  const next = searchParams.get('next') ?? '/onboarding'
+  // Only ever redirect within this site.
+  const requested = searchParams.get('next') ?? ''
+  const next = /^\/[a-z]/i.test(requested) ? requested : '/onboarding'
 
   const cookieStore = await cookies()
   const supabase = createServerClient(

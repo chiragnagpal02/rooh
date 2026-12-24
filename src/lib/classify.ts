@@ -41,7 +41,7 @@ Analyse this transcript and return a JSON object with exactly these fields:
   "english_summary": "2-3 sentence plain English summary of what was shared. Warm and personal in tone.",
   "confidence": number between 0 and 1,
   "needs_review": true if confidence below 0.65 or audio seems unclear,
-  "followup_prompt": "A gentle WhatsApp follow-up question if practical info was mentioned but seems incomplete. Empty string if not needed."
+  "followup_prompt": "A gentle WhatsApp follow-up question that invites more of a story. Empty string if not needed."
 }
 
 Rules:
@@ -49,6 +49,7 @@ Rules:
 - primary_type is "legacy" if the speaker is leaving a message or expressing wishes
 - primary_type is "untagged" only if the content is completely unclear
 - For legacy recordings, keep english_summary very brief — just note it is a personal message
+- followup_prompt must NEVER ask about health, medicines, money, insurance, or for any account, policy, card or ID number, even if the speaker mentioned them. Use an empty string instead
 - Only populate extracted_entities fields that are actually mentioned — leave others as empty arrays
 - Return ONLY valid JSON, no extra text`;
 

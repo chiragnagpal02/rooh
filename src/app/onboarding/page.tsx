@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowser } from '@/lib/supabase'
+import { introductionLink } from '@/lib/introduce'
 import { RELATIONSHIPS } from '@/lib/relationships'
 
 type Step = 1 | 2 | 3 | 4
@@ -72,12 +73,12 @@ function PhoneInput({
 
 function ConfirmModal({ personName, personNumber, onConfirm, onEdit, loading }: ConfirmModalProps) {
   return (
-    <div style={{
+    <div className="sheet-backdrop" style={{
       position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
       zIndex: 50, display: 'flex', alignItems: 'center',
       justifyContent: 'center', padding: '24px'
     }}>
-      <div style={{
+      <div className="sheet" style={{
         background: '#FFF9F4', border: '0.5px solid #E8E0D5',
         borderRadius: '16px', padding: '28px', width: '100%', maxWidth: '380px'
       }}>
@@ -249,7 +250,7 @@ export default function OnboardingPage() {
 
   
   return (
-    <main style={{ background: '#FDF8F3', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px' }}>
+    <main className="auth-page" style={{ background: '#FDF8F3', minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px' }}>
 
       {/* Confirmation modal */}
       {showConfirm && (
@@ -262,7 +263,7 @@ export default function OnboardingPage() {
         />
       )}
 
-      <div style={{ position: 'fixed', top: '16px', right: '24px' }}>
+      <div style={{ position: 'absolute', top: 'calc(12px + env(safe-area-inset-top))', right: '16px' }}>
         <button onClick={handleSignOut} style={{ fontSize: '13px', color: '#78716C', background: 'none', border: '0.5px solid #E8E0D5', borderRadius: '8px', padding: '6px 14px', cursor: 'pointer' }}>
           Sign out
         </button>
@@ -303,7 +304,7 @@ export default function OnboardingPage() {
 
         {/* Step 1 — Your name */}
         {step === 1 && (
-          <div style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
+          <div className="auth-card" style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '22px', fontWeight: 400, color: '#1C1917', margin: '0 0 8px' }}>
               First, tell us your name
             </h1>
@@ -324,7 +325,7 @@ export default function OnboardingPage() {
 
         {/* Step 2 — Who to start with */}
         {step === 2 && (
-          <div style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
+          <div className="auth-card" style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '22px', fontWeight: 400, color: '#1C1917', margin: '0 0 8px' }}>
               Who would you like to start with?
             </h1>
@@ -382,7 +383,7 @@ export default function OnboardingPage() {
 
         {/* Step 3 — Your WhatsApp (optional) */}
         {step === 3 && (
-          <div style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
+          <div className="auth-card" style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '32px' }}>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '22px', fontWeight: 400, color: '#1C1917', margin: '0 0 8px' }}>
               Where should we notify you?
             </h1>
@@ -435,7 +436,7 @@ export default function OnboardingPage() {
 
         {/* Step 4 — Success */}
         {step === 4 && (
-          <div style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '40px 32px', textAlign: 'center' }}>
+          <div className="auth-card" style={{ background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px', padding: '40px 32px', textAlign: 'center' }}>
             <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: '#F0FAF6', border: '2px solid #1D9E75', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 20px', fontSize: '24px' }}>
               🙏
             </div>
@@ -457,6 +458,17 @@ export default function OnboardingPage() {
             )}
             <p style={{ fontSize: '13px', color: '#A8A29E', margin: '0 0 28px', lineHeight: 1.5 }}>
               You can manage notifications and add more people from your dashboard.
+            </p>
+            <a
+              href={introductionLink(personName, personWhatsapp)}
+              target="_blank"
+              rel="noopener"
+              style={{ ...btnStyle, display: 'block', boxSizing: 'border-box', background: '#1D9E75', color: 'white', textDecoration: 'none', marginBottom: '10px' }}
+            >
+              Tell {personName} about Rooh
+            </a>
+            <p style={{ fontSize: '12px', color: '#78716C', margin: '0 0 20px', lineHeight: 1.5 }}>
+              A quick message from you helps them trust ours.
             </p>
             <button onClick={() => router.push('/dashboard')} style={btnStyle}>
               Go to your archive

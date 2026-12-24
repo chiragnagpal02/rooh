@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ConsentStatus, LovedOne } from '@/types'
+import { introductionLink } from '@/lib/introduce'
 import { RELATIONSHIPS, relationshipLabel } from '@/lib/relationships'
 
 interface Props {
@@ -144,7 +145,7 @@ export default function PeopleView({ lovedOnes, ownerName, onLovedOneAdded }: Pr
               style={{
                 padding: '16px 20px',
                 display: 'flex',
-                alignItems: 'center',
+                alignItems: 'flex-start',
                 gap: '14px',
                 borderBottom: i < lovedOnes.length - 1 ? '0.5px solid #F5F0EA' : 'none'
               }}
@@ -157,22 +158,33 @@ export default function PeopleView({ lovedOnes, ownerName, onLovedOneAdded }: Pr
               }}>
                 {person.name.charAt(0)}
               </div>
-              <div style={{ flex: 1 }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <p style={{ fontSize: '14px', fontWeight: 500, color: '#1C1917', margin: '0 0 2px' }}>{person.name}
                   {relation && <span style={{ fontWeight: 400, color: '#78716C' }}> · {relation}</span>}
                 </p>
-                <p style={{ fontSize: '12px', color: '#A8A29E', margin: 0 }}>+{person.whatsapp} · {status.detail}</p>
+                <p style={{ fontSize: '12px', color: '#A8A29E', margin: 0 }}>+{person.whatsapp}</p>
+                <p style={{ fontSize: '12px', color: '#78716C', margin: '2px 0 0', lineHeight: 1.5 }}>{status.detail}</p>
                 {person.consent_status === 'pending' && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                  <a
+                    href={introductionLink(person.name, person.whatsapp)}
+                    target="_blank"
+                    rel="noopener"
+                    style={{ display: 'inline-flex', alignItems: 'center', minHeight: '40px', padding: '0 14px', borderRadius: '20px', background: '#1D9E75', color: 'white', fontSize: '13px', fontWeight: 500, textDecoration: 'none' }}
+                  >
+                    Tell them about Rooh
+                  </a>
                   <button
                     onClick={() => handleResend(person.id)}
                     disabled={resend[person.id] === 'sending' || resend[person.id] === 'sent'}
-                    style={{ marginTop: '6px', padding: 0, background: 'none', border: 'none', fontSize: '12px', color: '#1D9E75', cursor: 'pointer' }}
+                    style={{ minHeight: '40px', padding: '0 14px', borderRadius: '20px', background: 'white', border: '0.5px solid #D6CEC4', fontSize: '13px', color: '#57534E', cursor: 'pointer' }}
                   >
                     {resend[person.id] === 'sending' ? 'Sending...'
                       : resend[person.id] === 'sent' ? 'Welcome message sent ✓'
                         : resend[person.id] === 'failed' ? "Couldn't send. Try again"
-                          : 'Send welcome message again'}
+                          : 'Resend welcome'}
                   </button>
+                  </div>
                 )}
               </div>
               <span style={{ fontSize: '11px', padding: '3px 10px', borderRadius: '20px', background: status.bg, color: status.color, flexShrink: 0 }}>
@@ -212,6 +224,7 @@ export default function PeopleView({ lovedOnes, ownerName, onLovedOneAdded }: Pr
       {/* Add modal */}
       {showModal && (
         <div
+          className="sheet-backdrop"
           onClick={closeModal}
           style={{
             position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
@@ -220,6 +233,9 @@ export default function PeopleView({ lovedOnes, ownerName, onLovedOneAdded }: Pr
           }}
         >
           <div
+            className="sheet"
+            role="dialog"
+            aria-modal="true"
             onClick={e => e.stopPropagation()}
             style={{
               background: '#FFF9F4', border: '0.5px solid #E8E0D5', borderRadius: '16px',
